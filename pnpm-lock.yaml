@@ -116,26 +116,26 @@ importers:
         specifier: ^2.1.1
         version: 2.1.1(hono@4.13.18)
       '@substrat-run/adapter-cloudflare':
-        specifier: ^0.197.1
-        version: 0.197.1(zod@4.5.4)
+        specifier: ^0.223.0
+        version: 0.223.0(zod@4.5.4)
       '@substrat-run/adapter-sqlite':
-        specifier: ^0.197.1
-        version: 0.197.1(zod@4.5.4)
+        specifier: ^0.223.0
+        version: 0.223.0(zod@4.5.4)
       '@substrat-run/contracts':
-        specifier: ^0.197.1
-        version: 0.197.1(zod@4.5.4)
+        specifier: ^0.220.0
+        version: 0.220.0(zod@4.5.4)
       '@substrat-run/kernel':
-        specifier: ^0.197.1
-        version: 0.197.1(zod@4.5.4)
+        specifier: ^0.223.0
+        version: 0.223.0(zod@4.5.4)
       '@substrat-run/vertical-auth':
-        specifier: ^0.35.2
-        version: 0.35.2(hono@4.13.18)(zod@4.5.4)
+        specifier: ^0.40.1
+        version: 0.40.1(hono@4.13.18)(zod@4.5.4)
       '@substrat-run/vertical-host':
-        specifier: ^0.197.1
-        version: 0.197.1(@ai-sdk/anthropic@3.0.142(zod@4.5.4))(@ai-sdk/provider@4.0.35)(zod@4.5.4)
+        specifier: ^0.223.0
+        version: 0.223.0(@ai-sdk/anthropic@3.0.142(zod@4.5.4))(@ai-sdk/provider@4.0.39)(zod@4.5.4)
       better-sqlite3:
-        specifier: ^13.0.3
-        version: 13.0.3
+        specifier: ^13.2.0
+        version: 13.2.0
       hono:
         specifier: ^4.13.18
         version: 4.13.18
@@ -147,11 +147,11 @@ importers:
         specifier: ^5.20261114.1
         version: 5.20261114.1
       '@substrat-run/boundary-lint':
-        specifier: ^0.9.1
-        version: 0.9.1
+        specifier: ^0.10.2
+        version: 0.10.2
       '@substrat-run/model-emit':
-        specifier: ^0.12.18
-        version: 0.12.18(zod@4.5.4)
+        specifier: ^0.14.1
+        version: 0.14.1(zod@4.5.4)
       '@types/better-sqlite3':
         specifier: ^9.6.0
         version: 9.6.0
@@ -182,14 +182,14 @@ packages:
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/gateway@4.0.132':
-    resolution: {integrity: sha512-ppStDEz96g+JEuxGiVTP29OKBjPyYZXRxs38wnq3427U2QbZtxe6TukrgSAAq0n4yaHvSvVAWJY9kBlW8XudYg==}
+  '@ai-sdk/gateway@4.0.152':
+    resolution: {integrity: sha512-8LYMe0uMPbT3XW/Urhca52TSgHXAlQok74EUkWL3qXWJI7naTxJGSF6B7hvIHur+V6ttSyLLZN0rJk+Qu9psqA==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/openai-compatible@3.0.82':
-    resolution: {integrity: sha512-wey0CbujWRkZbbrJjw/GJHyjXpt0v44PQKaTGTVGmigqnM057G7GQHDyZQQj9O0lICY5qJxzpn4wCSftT8BSQg==}
+  '@ai-sdk/openai-compatible@3.0.94':
+    resolution: {integrity: sha512-UY2AE3/QT110AMpiBoBOBXlUJJG8NAL61y8yID6X8dPe9RjRy9QPfW9XdrifEnTOEM5MdEJP+A4Mf+NTJ93g4A==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -200,8 +200,8 @@ packages:
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/provider-utils@5.0.72':
-    resolution: {integrity: sha512-M6QAztI84jWumQSvKcGOL91DxhChsWxn3D3gYtV0/7E1TPQg9BmLdIerOolUC/jghQbMlQrHyzp0hqdIhUZ2Rw==}
+  '@ai-sdk/provider-utils@5.0.83':
+    resolution: {integrity: sha512-5lInsmNnh64eKi2L3fQjPy5VnV2y69lwyGnZ3vfz82Tlkgy8pWsvYueUrSJGxi8gXOM67jB9tN7LtDjjEFsNLQ==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -210,8 +210,8 @@ packages:
     resolution: {integrity: sha512-5lWq7zSfRaU5ylDESn3sDQjgGl2AI1vjZKO/6JY3aFW70ct4zcP1kN+ZUYOuTXr28fVsYbyu2YFhddLdIgQFZQ==}
     engines: {node: '>=18'}
 
-  '@ai-sdk/provider@4.0.35':
-    resolution: {integrity: sha512-yBz6fmLS8MSCIzy7NiHEUAq56ZLD4ZA1GR6bpXBxgbwUacP1La7LuwAr/xy9jSzthem4F8Xu2OrhvU/JrE9fYA==}
+  '@ai-sdk/provider@4.0.39':
+    resolution: {integrity: sha512-jRvAhvW23+TeMGVCME2WGejP/TjzyDg7TplUep3t8HcEYnC2/8zqhCy9RRrjjVs1ljcygABZ8pQ21MbCRdF01w==}
     engines: {node: '>=22'}
 
   '@changesets/apply-release-plan@8.1.0':
@@ -810,48 +810,52 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
-  '@substrat-run/adapter-cloudflare@0.197.1':
-    resolution: {integrity: sha512-0VhQLJrYr85FUGkNN9uSykLh+rFRmaVa9b9jHiDCRYGxKIIGBUgwR5uoGQieYmBA8hHkLW72UXjmza+Ec1REuw==}
+  '@substrat-run/adapter-cloudflare@0.223.0':
+    resolution: {integrity: sha512-/JoJsipMREHQOGGZMuLnQSZDiymuojouds9+6dwfK92rylp7pdItSrx19beHgD4MBbq67THyFZUqN15PoxBGOQ==}
 
-  '@substrat-run/adapter-sqlite@0.197.1':
-    resolution: {integrity: sha512-CORs9uY9iPpHpTl/AyYFIfYB+7ze2vbr+dvOa13wFu1+pB3kJS1qisuAzovinUVVi/7MALmgqX14pkbLa8Ku9g==}
+  '@substrat-run/adapter-sqlite@0.223.0':
+    resolution: {integrity: sha512-kJ5gB2mIPbIecv6ENAp/FO7ViXJPRftYwo5sykxXGpCjnLLR3tGe+ZfeN2G3euGb20vVkiwKQaN+W8Giv4iiNQ==}
 
-  '@substrat-run/boundary-lint@0.9.1':
-    resolution: {integrity: sha512-1hagF82JUYwnh3qqZDWmCNG2DcsHc6rzDPlQGd6rb8UyP/JhrYw8zeR1r0CMsBSuFHtncUTC0pbrkVO2RswI7w==}
+  '@substrat-run/boundary-lint@0.10.2':
+    resolution: {integrity: sha512-ObvGt5fwO3Hy/Bw3J09DRlgEAf/ocvVhK1nlNERRhRd5sFMG529IstJfmeBPP6qRGMeRBJUlgxAN6bfe6Cq/1Q==}
     hasBin: true
 
-  '@substrat-run/contracts@0.197.1':
-    resolution: {integrity: sha512-HqM5+zrx789zopOXEgxtzdH0PwOlQPZpyq5pwGNpDfKSt8WoAe9+GJUFV569Da9/12Y/hJhNtTh/njTCp5GJWw==}
+  '@substrat-run/contracts@0.220.0':
+    resolution: {integrity: sha512-urIvnsfgo1k+NFuG7091qXmHx4j1JowoIwoWsqEbjtSWXtNxa5aZcOke466HjLYFDVrHCn/CGML2koL8o+1Gbw==}
     peerDependencies:
       zod: ^4.4.0
 
-  '@substrat-run/kernel@0.197.1':
-    resolution: {integrity: sha512-nXJBwhdjsreSFmyC89es+V/wdciL5xLp4pUwN0s61y03FctjNJCZwhGfx9uHTI7FzMKO+YdAJXmAyz0rQUHzUw==}
+  '@substrat-run/kernel@0.223.0':
+    resolution: {integrity: sha512-aRk2WbQuCT8L5Ocbt5cPGlx9C7zzLXlbnhLs1Of1u1t63H76nid59+7ILFdf73xhlkNcPxxsg9TybO37LyxVPQ==}
 
-  '@substrat-run/model-emit@0.12.18':
-    resolution: {integrity: sha512-9tfm/5Zr0rlwpNIYJ9c9GBQqY6kt7GGCCrfWTbLaRMr8yuRxcWvTeBtv2qyrMkO8CSvfiuJFTK/BgWM0QwyyqA==}
+  '@substrat-run/model-emit@0.14.1':
+    resolution: {integrity: sha512-gNyU9JCJEQ6YBLdpCGYnwAcODPvoOxbLc1lOVZ2/3kQSdZAHErtblsVs1h1HyztGMZ1Bxpj3h++MP6PWnuzvXg==}
     engines: {node: '>=22.5'}
     peerDependencies:
       zod: ^4.4.0
 
-  '@substrat-run/model-providers@0.5.87':
-    resolution: {integrity: sha512-c6ugSO76nP6q2kgWkPTc6j4Yw17symacj2aarEEgENeWjBgKHaDgiNIlU6WZh8cIq3VsOd53Qw8G/CJeZzNPwQ==}
+  '@substrat-run/model-providers@0.6.5':
+    resolution: {integrity: sha512-RbPGDgQ064T4JRDzQqQvSVmBTt5VJdarhIj8NcIa9YnxjSH12wkhuu/m1w2LtZE67eVJBNn+rESOwUJwfepEUQ==}
 
-  '@substrat-run/oidc-rp@0.13.0':
-    resolution: {integrity: sha512-F2ibNM903Zrl5xPiBllIrfg5XaRc1Nksu7m07Y04TgTO1qk0I9dVwhZtoDdUco0jsZIpvIo6H60lHf2IEm4bAw==}
+  '@substrat-run/model-view@0.8.1':
+    resolution: {integrity: sha512-undE/6paU/vZBTv6zb/ZrsSd+pVkeJd2X15vY0+rGPg2CghubZqsh1AuTlHWVvd3tCkWRnBHv2rFbiTd54BqrQ==}
+    engines: {node: '>=22.5'}
+
+  '@substrat-run/oidc-rp@0.16.0':
+    resolution: {integrity: sha512-qC4cNJhcUpwvyE2970enUbfCdr+j+Xq85AHubEI2Uk1EbQJhsD44Hidfm9X1/wY5hL34HHH3ix/F8VWG2K5UQg==}
     peerDependencies:
       hono: ^4.13.13
 
   '@substrat-run/psl@0.2.5':
     resolution: {integrity: sha512-PFbL+it2y675B78nZ5wAd2dOOv+Rb7qh2hyj8a9rfqDGNNxYljgbXD9Am4DlMh5yTT1z3aqiBsrMJ8FYCa+rOw==}
 
-  '@substrat-run/vertical-auth@0.35.2':
-    resolution: {integrity: sha512-SfAPDTrAmF5oHU8/2N/Bo6+FfzULWRNYJ1XB243hURBfdrzfmPCSPwVeVraqfEepOB5DNIt1aNFMGGOUhnu1Ag==}
+  '@substrat-run/vertical-auth@0.40.1':
+    resolution: {integrity: sha512-BSrVmgPGV3gfLcsXda/HE0AvLwsML3KL/4x1yBzuoZ1ncg5by8C2SHPu/mxI0NYwoWIh5OF44Wu0ipmP3HR1tg==}
     peerDependencies:
       hono: ^4.13.13
 
-  '@substrat-run/vertical-host@0.197.1':
-    resolution: {integrity: sha512-flXgN9Uy3Xxm3MQA3S4Wj9Gln5PCSoLCC7zgBB1LWrPBKaBAOu8IZi72ns/Pwof9g+LCgyeloq4mVLroCFrywQ==}
+  '@substrat-run/vertical-host@0.223.0':
+    resolution: {integrity: sha512-iNS/WBeRiA9VlqhPYeaJG0uPS1aowGQsrjZh+oy50bE67pNEeGzx+znxyrM6Njh6a+s6E8jPZgY3lHmLlarUJg==}
 
   '@types/better-sqlite3@9.6.0':
     resolution: {integrity: sha512-ZEEwBSgMu7GYJOynoagg5X9JbxfL6dTJDsgViJIqh67jV44kyOr9RXfmFjLK5rzC4MWssP06t9hu/JwGDnUbCg==}
@@ -1009,8 +1013,8 @@ packages:
   '@workflow/serde@4.1.0':
     resolution: {integrity: sha512-pav4F2BoirECWR7Nf1TKt+2eETcBj7jj4cBefQ8VXQCA6NPkaKeLfj/zMgi+3zYV5ZIBT4GuUiphsj0/b9hPQQ==}
 
-  ai@7.0.159:
-    resolution: {integrity: sha512-4e/BwDoKJlMNYZaqERcTbGte+4TwroN9qKnCprog/XVfD9InzVPlhCviDhN452JIRrRsYg9BT0WsQ2C3Ds2mVQ==}
+  ai@7.0.179:
+    resolution: {integrity: sha512-WT2ad3qEQPLne/5RDE/utNMSKYUuNpnGkI46AO/6Lv+IbEJ3kRwbatLX3HNfk25Y7N8LpdqOcSnMLcdw11VyIQ==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -1027,8 +1031,8 @@ packages:
     resolution: {integrity: sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA==}
     engines: {node: '>=12'}
 
-  better-sqlite3@13.0.3:
-    resolution: {integrity: sha512-RbOBxmLBG8uvFUc15X9+9SFemKcQ0WBuISBVkpuiaUB2qblC8UWlHEjdWVoZ8AdhSwmoEgsiXKfopX0CQxaACQ==}
+  better-sqlite3@13.2.0:
+    resolution: {integrity: sha512-Z8Q/9x/uNyKxA1v4FNodyItRVRw1TeKBrmj32JhxhR0ceNcBY+wMobt/Bv7M7TzwPAXjnZRtNaEsATnUZSKWZQ==}
     engines: {node: '>=22'}
 
   blake3-wasm@2.1.5:
@@ -1370,10 +1374,6 @@ packages:
     resolution: {integrity: sha512-EvRlUt/QqAEvXdQeRMYUfwOQsfzpDztykrG2owGEE/rBOBoYv9uF39ZzsNDh4lTFHhTr2XOZjKkYgueD12ZmGA==}
     engines: {node: '>=18.17'}
 
-  undici@7.29.1:
-    resolution: {integrity: sha512-RYONW2MeafgYlkVOKYKkA/Ag7BmXqgIWCa8t1m0JcxrQg9pI9lEqRhAOruOBCbAohOa/gkCF+iPi9hrgvTzu6Q==}
-    engines: {node: '>=20.18.1'}
-
   undici@7.30.1:
     resolution: {integrity: sha512-03KrMbjIFDWQR5RNPrSw3bd1r12JpyFQl9/yxjUbJtqkjmllqC5lFjZh6ujeuJCKr8EOQvRW872Oy/az+nLYxg==}
     engines: {node: '>=20.18.1'}
@@ -1554,17 +1554,17 @@ snapshots:
       '@ai-sdk/provider-utils': 4.0.66(zod@4.5.4)
       zod: 4.5.4
 
-  '@ai-sdk/gateway@4.0.132(zod@4.5.4)':
+  '@ai-sdk/gateway@4.0.152(zod@4.5.4)':
     dependencies:
-      '@ai-sdk/provider': 4.0.35
-      '@ai-sdk/provider-utils': 5.0.72(zod@4.5.4)
+      '@ai-sdk/provider': 4.0.39
+      '@ai-sdk/provider-utils': 5.0.83(zod@4.5.4)
       '@vercel/oidc': 3.2.0
       zod: 4.5.4
 
-  '@ai-sdk/openai-compatible@3.0.82(zod@4.5.4)':
+  '@ai-sdk/openai-compatible@3.0.94(zod@4.5.4)':
     dependencies:
-      '@ai-sdk/provider': 4.0.35
-      '@ai-sdk/provider-utils': 5.0.72(zod@4.5.4)
+      '@ai-sdk/provider': 4.0.39
+      '@ai-sdk/provider-utils': 5.0.83(zod@4.5.4)
       zod: 4.5.4
 
   '@ai-sdk/provider-utils@4.0.66(zod@4.5.4)':
@@ -1575,20 +1575,19 @@ snapshots:
       undici: 6.29.1
       zod: 4.5.4
 
-  '@ai-sdk/provider-utils@5.0.72(zod@4.5.4)':
+  '@ai-sdk/provider-utils@5.0.83(zod@4.5.4)':
     dependencies:
-      '@ai-sdk/provider': 4.0.35
+      '@ai-sdk/provider': 4.0.39
       '@standard-schema/spec': 1.1.0
       '@workflow/serde': 4.1.0
       eventsource-parser: 3.1.1
-      undici: 7.29.1
       zod: 4.5.4
 
   '@ai-sdk/provider@3.0.19':
     dependencies:
       json-schema: 0.4.0
 
-  '@ai-sdk/provider@4.0.35':
+  '@ai-sdk/provider@4.0.39':
     dependencies:
       json-schema: 0.4.0
 
@@ -2028,73 +2027,81 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@substrat-run/adapter-cloudflare@0.197.1(zod@4.5.4)':
+  '@substrat-run/adapter-cloudflare@0.223.0(zod@4.5.4)':
     dependencies:
-      '@substrat-run/contracts': 0.197.1(zod@4.5.4)
-      '@substrat-run/kernel': 0.197.1(zod@4.5.4)
+      '@substrat-run/contracts': 0.220.0(zod@4.5.4)
+      '@substrat-run/kernel': 0.223.0(zod@4.5.4)
+      '@substrat-run/model-view': 0.8.1(zod@4.5.4)
     transitivePeerDependencies:
       - zod
 
-  '@substrat-run/adapter-sqlite@0.197.1(zod@4.5.4)':
+  '@substrat-run/adapter-sqlite@0.223.0(zod@4.5.4)':
     dependencies:
-      '@substrat-run/contracts': 0.197.1(zod@4.5.4)
-      '@substrat-run/kernel': 0.197.1(zod@4.5.4)
-      better-sqlite3: 13.0.3
+      '@substrat-run/contracts': 0.220.0(zod@4.5.4)
+      '@substrat-run/kernel': 0.223.0(zod@4.5.4)
+      '@substrat-run/model-view': 0.8.1(zod@4.5.4)
+      better-sqlite3: 13.2.0
     transitivePeerDependencies:
       - zod
 
-  '@substrat-run/boundary-lint@0.9.1': {}
+  '@substrat-run/boundary-lint@0.10.2': {}
 
-  '@substrat-run/contracts@0.197.1(zod@4.5.4)':
+  '@substrat-run/contracts@0.220.0(zod@4.5.4)':
     dependencies:
       zod: 4.5.4
 
-  '@substrat-run/kernel@0.197.1(zod@4.5.4)':
+  '@substrat-run/kernel@0.223.0(zod@4.5.4)':
     dependencies:
-      '@substrat-run/contracts': 0.197.1(zod@4.5.4)
+      '@substrat-run/contracts': 0.220.0(zod@4.5.4)
     transitivePeerDependencies:
       - zod
 
-  '@substrat-run/model-emit@0.12.18(zod@4.5.4)':
+  '@substrat-run/model-emit@0.14.1(zod@4.5.4)':
     dependencies:
-      '@substrat-run/contracts': 0.197.1(zod@4.5.4)
+      '@substrat-run/contracts': 0.220.0(zod@4.5.4)
       zod: 4.5.4
 
-  '@substrat-run/model-providers@0.5.87(zod@4.5.4)':
+  '@substrat-run/model-providers@0.6.5(zod@4.5.4)':
     dependencies:
-      '@ai-sdk/openai-compatible': 3.0.82(zod@4.5.4)
-      '@substrat-run/contracts': 0.197.1(zod@4.5.4)
-      ai: 7.0.159(zod@4.5.4)
+      '@ai-sdk/openai-compatible': 3.0.94(zod@4.5.4)
+      '@substrat-run/contracts': 0.220.0(zod@4.5.4)
+      ai: 7.0.179(zod@4.5.4)
     transitivePeerDependencies:
       - zod
 
-  '@substrat-run/oidc-rp@0.13.0(hono@4.13.18)':
+  '@substrat-run/model-view@0.8.1(zod@4.5.4)':
+    dependencies:
+      '@substrat-run/contracts': 0.220.0(zod@4.5.4)
+    transitivePeerDependencies:
+      - zod
+
+  '@substrat-run/oidc-rp@0.16.0(hono@4.13.18)':
     dependencies:
       hono: 4.13.18
       jose: 6.2.12
 
   '@substrat-run/psl@0.2.5': {}
 
-  '@substrat-run/vertical-auth@0.35.2(hono@4.13.18)(zod@4.5.4)':
+  '@substrat-run/vertical-auth@0.40.1(hono@4.13.18)(zod@4.5.4)':
     dependencies:
-      '@substrat-run/contracts': 0.197.1(zod@4.5.4)
-      '@substrat-run/kernel': 0.197.1(zod@4.5.4)
-      '@substrat-run/oidc-rp': 0.13.0(hono@4.13.18)
+      '@substrat-run/contracts': 0.220.0(zod@4.5.4)
+      '@substrat-run/kernel': 0.223.0(zod@4.5.4)
+      '@substrat-run/oidc-rp': 0.16.0(hono@4.13.18)
       '@substrat-run/psl': 0.2.5
       hono: 4.13.18
       jose: 6.2.12
     transitivePeerDependencies:
       - zod
 
-  '@substrat-run/vertical-host@0.197.1(@ai-sdk/anthropic@3.0.142(zod@4.5.4))(@ai-sdk/provider@4.0.35)(zod@4.5.4)':
+  '@substrat-run/vertical-host@0.223.0(@ai-sdk/anthropic@3.0.142(zod@4.5.4))(@ai-sdk/provider@4.0.39)(zod@4.5.4)':
     dependencies:
-      '@substrat-run/contracts': 0.197.1(zod@4.5.4)
-      '@substrat-run/kernel': 0.197.1(zod@4.5.4)
-      '@substrat-run/model-providers': 0.5.87(zod@4.5.4)
-      '@substrat-run/vertical-auth': 0.35.2(hono@4.13.18)(zod@4.5.4)
-      ai: 7.0.159(zod@4.5.4)
+      '@substrat-run/contracts': 0.220.0(zod@4.5.4)
+      '@substrat-run/kernel': 0.223.0(zod@4.5.4)
+      '@substrat-run/model-providers': 0.6.5(zod@4.5.4)
+      '@substrat-run/vertical-auth': 0.40.1(hono@4.13.18)(zod@4.5.4)
+      ai: 7.0.179(zod@4.5.4)
       hono: 4.13.18
-      workers-ai-provider: 4.0.0(@ai-sdk/anthropic@3.0.142(zod@4.5.4))(@ai-sdk/provider@4.0.35)(ai@7.0.159(zod@4.5.4))
+      workers-ai-provider: 4.0.0(@ai-sdk/anthropic@3.0.142(zod@4.5.4))(@ai-sdk/provider@4.0.39)(ai@7.0.179(zod@4.5.4))
     transitivePeerDependencies:
       - '@ai-sdk/anthropic'
       - '@ai-sdk/google'
@@ -2194,11 +2201,11 @@ snapshots:
 
   '@workflow/serde@4.1.0': {}
 
-  ai@7.0.159(zod@4.5.4):
+  ai@7.0.179(zod@4.5.4):
     dependencies:
-      '@ai-sdk/gateway': 4.0.132(zod@4.5.4)
-      '@ai-sdk/provider': 4.0.35
-      '@ai-sdk/provider-utils': 5.0.72(zod@4.5.4)
+      '@ai-sdk/gateway': 4.0.152(zod@4.5.4)
+      '@ai-sdk/provider': 4.0.39
+      '@ai-sdk/provider-utils': 5.0.83(zod@4.5.4)
       zod: 4.5.4
 
   ansi-regex@6.3.0: {}
@@ -2207,7 +2214,7 @@ snapshots:
 
   assertion-error@2.0.1: {}
 
-  better-sqlite3@13.0.3:
+  better-sqlite3@13.2.0:
     dependencies:
       node-addon-api: 8.9.2
 
@@ -2547,8 +2554,6 @@ snapshots:
 
   undici@6.29.1: {}
 
-  undici@7.29.1: {}
-
   undici@7.30.1: {}
 
   unenv@2.0.0-rc.24:
@@ -2603,10 +2608,10 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261113.1
       '@cloudflare/workerd-windows-64': 1.20261113.1
 
-  workers-ai-provider@4.0.0(@ai-sdk/anthropic@3.0.142(zod@4.5.4))(@ai-sdk/provider@4.0.35)(ai@7.0.159(zod@4.5.4)):
+  workers-ai-provider@4.0.0(@ai-sdk/anthropic@3.0.142(zod@4.5.4))(@ai-sdk/provider@4.0.39)(ai@7.0.179(zod@4.5.4)):
     dependencies:
-      '@ai-sdk/provider': 4.0.35
-      ai: 7.0.159(zod@4.5.4)
+      '@ai-sdk/provider': 4.0.39
+      ai: 7.0.179(zod@4.5.4)
     optionalDependencies:
       '@ai-sdk/anthropic': 3.0.142(zod@4.5.4)
 
