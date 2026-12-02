@@ -40,6 +40,10 @@ const fakeModels: ModelHost = {
       ReturnType<ModelHost['run']>
     >;
   },
+  // The assistant never transcribes; a call here is a test failure, not a fake answer.
+  transcribe: async () => {
+    throw new Error('the survey assistant does not transcribe');
+  },
 };
 
 const ask = (who: string | undefined, body: unknown) =>
