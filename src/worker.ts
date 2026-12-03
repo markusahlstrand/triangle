@@ -307,8 +307,32 @@ app.on(['GET', 'POST'], '/api/auth/*', async (c) => (await authProviderFor(c.env
  * SPA can say "sign in to claim this garden" instead of a bare 401. The role hint comes
  * from the scope itself (`garden/whoami`).
  */
+/**
+ * The one case `mountSession` folds into its 401: signed in AT THE ISSUER, but that login is
+ * bound to nobody here and the owner seat is already claimed. A bare 401 reads as "not
+ * signed in", so the SPA offered "Sign in" — the issuer's still-live session signed the same
+ * account straight back in, and the person went round that loop with no way out (no user
+ * menu, so no sign-out either). Answered as a 200 instead, like `needs-setup`: not a refusal
+ * of the request but a state the app shows, naming the account so the person can see which
+ * one it is, and offering another account or a full sign-out. It grants nothing — no
+ * principal, no role; every other route still 401s this caller.
+ */
+const unboundLogins = new WeakMap<Request, { display: string; email?: string }>();
+app.get('/api/me', async (c, next) => {
+  await next();
+  const login = unboundLogins.get(c.req.raw);
+  if (c.res.status === 401 && login) c.res = c.json({ status: 'not-a-member', ...login });
+});
+
 mountSession(app, {
-  caller: async (c) => ({ node: nodeFor(c.req.raw, c.env), ...(await callerFor(c.env, c.req.raw)) }),
+  caller: async (c) => {
+    const resolved = await callerFor(c.env, c.req.raw);
+    if (resolved.subject && !resolved.principal) {
+      const { name, email } = resolved.subject;
+      unboundLogins.set(c.req.raw, { display: name || email || 'this account', ...(email ? { email } : {}) });
+    }
+    return { node: nodeFor(c.req.raw, c.env), ...resolved };
+  },
   directory: identityDo,
   async extra(c, { node, principal }) {
     const scope = await hostFor(c.env).getScope(principalId.parse(principal), node.tenantId, node.scopeId);
