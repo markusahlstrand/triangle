@@ -95,10 +95,16 @@ export type Session =
   | { kind: 'user'; me: Me } // deployed, signed in at the issuer
   // deployed, no session yet. `firstSignInOpen` false: the owner seat waits for a claim
   // link from the dashboard, so a plain sign-in would bind nobody.
-  | { kind: 'anonymous'; needsSetup: boolean; firstSignInOpen: boolean };
+  | { kind: 'anonymous'; needsSetup: boolean; firstSignInOpen: boolean }
+  // deployed, signed in at the issuer, but that login is no member of this garden. "Sign in"
+  // would only loop (the issuer signs the same account straight back in), so the way out
+  // is another account or a full sign-out.
+  | { kind: 'unbound'; display: string; email?: string };
 
 /** Where the worker's relying-party flow lives — redirects to the OIDC issuer. */
 export const LOGIN_URL = '/api/auth/login';
+/** Sign in, but let the issuer offer another account instead of reusing its live session. */
+export const SWITCH_ACCOUNT_URL = '/api/auth/login?prompt=select_account';
 /**
  * `?federated` makes the worker end the ISSUER's session too (OIDC RP-Initiated Logout):
  * without it only this app's cookie is cleared, and the issuer's own session signs the
@@ -118,6 +124,9 @@ export async function fetchSession(): Promise<Session> {
     const res = await fetch('/api/me');
     if (res.ok) {
       const body = (await res.json()) as Me & { status?: string; firstSignInOpen?: boolean };
+      if (body.status === 'not-a-member') {
+        return { kind: 'unbound', display: body.display, ...(body.email ? { email: body.email } : {}) };
+      }
       if (body.status === 'needs-setup') {
         return { kind: 'anonymous', needsSetup: true, firstSignInOpen: body.firstSignInOpen ?? true };
       }

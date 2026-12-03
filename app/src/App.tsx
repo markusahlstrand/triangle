@@ -4,6 +4,7 @@ import {
   LOGIN_URL,
   LINKS,
   LOGOUT_URL,
+  SWITCH_ACCOUNT_URL,
   api,
   downloadDxf,
   downloadSurveyJson,
@@ -208,6 +209,24 @@ export default function App() {
           </div>
           <wa-button variant="brand" size="large" href={LOGIN_URL}>
             Continue with sign-in
+          </wa-button>
+        </div>
+      )}
+      {session?.kind === 'unbound' && (
+        // Signed in at the issuer, but that account is no member here. Never just "Sign in":
+        // the issuer would sign the same account straight back in. Always a way out.
+        <div className="screen">
+          <div className="h1">No access to this garden</div>
+          <div className="hint">
+            You are signed in as <b>{session.email ?? session.display}</b>, but that account is not a
+            member of this garden. Ask the garden's owner for an invite link and open it here, or sign
+            in with another account.
+          </div>
+          <wa-button variant="brand" size="large" href={SWITCH_ACCOUNT_URL}>
+            Use another account
+          </wa-button>
+          <wa-button variant="neutral" appearance="outlined" size="large" href={LOGOUT_URL}>
+            Sign out
           </wa-button>
         </div>
       )}
