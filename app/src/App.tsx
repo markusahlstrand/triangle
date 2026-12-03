@@ -3,6 +3,7 @@ import {
   ApiError,
   LOGIN_URL,
   LINKS,
+  LOGOUT_URL,
   api,
   downloadDxf,
   downloadSurveyJson,
@@ -174,11 +175,12 @@ export default function App() {
         )}
         {session?.kind === 'user' && (
           // Deployed: the account menu reads the same `/api/me` the shell does, shows the
-          // signed-in address beside the avatar, and signs out through `/api/auth/logout`.
-          // The owner also manages the garden's members from it.
+          // signed-in address beside the avatar, and signs out through LOGOUT_URL — federated,
+          // so the issuer's session ends too. The owner also manages the garden's members from it.
           <sub-user-menu
             class="user-menu"
             show="email"
+            logout-url={LOGOUT_URL}
             onwa-select={(e: Event) => {
               const item = (e as CustomEvent<{ item: { value: string } }>).detail?.item;
               if (item?.value === 'members') navigate('/members', { sheet: true });

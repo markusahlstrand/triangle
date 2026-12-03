@@ -99,7 +99,12 @@ export type Session =
 
 /** Where the worker's relying-party flow lives — redirects to the OIDC issuer. */
 export const LOGIN_URL = '/api/auth/login';
-export const LOGOUT_URL = '/api/auth/logout';
+/**
+ * `?federated` makes the worker end the ISSUER's session too (OIDC RP-Initiated Logout):
+ * without it only this app's cookie is cleared, and the issuer's own session signs the
+ * same person straight back in on the next "Sign in".
+ */
+export const LOGOUT_URL = '/api/auth/logout?federated';
 
 /**
  * Resolve who we are: a non-empty cast means the local dev server (picker mode);
