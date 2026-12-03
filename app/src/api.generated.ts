@@ -349,7 +349,7 @@ export interface TriangleClient {
    *
    * Paged: walk it with `follow(page.next)` until `next` is `null`.
    */
-  timeline(input: { entityType: string; entityId: string; limit?: number; order?: "asc" | "desc" }): Promise<Paged<({ id: string; type: string; occurredAt: string; actor: string | { system: string } | { connection: string } | { capability: string } | { vertical: string; scope: string }; decodeError?: string; payload: unknown; authorization: { permission: string; grant?: string }[] | null; impersonation: { session: string; by: string } | null; piiClass: "none" | "pseudonymous" | "direct"; subjectId: string | null; operation: string | null; version: string | null; causedBy: string | null; invocationId: string | null })>>;
+  timeline(input: { entityType: string; entityId: string; limit?: number; order?: "asc" | "desc" }): Promise<Paged<({ id: string; type: string; occurredAt: string; actor: string | { system: string } | { connection: string } | { capability: string } | { vertical: string; scope: string }; decodeError?: string; payload: unknown; authorization: { permission: string; grant?: string }[] | null; impersonation: { session: string; by: string } | null; delegation?: { actor: string } | null; piiClass: "none" | "pseudonymous" | "direct"; subjectId: string | null; operation: string | null; version: string | null; causedBy: string | null; invocationId: string | null })>>;
 
   /**
    * Rename a feature, open or close it, retrace its run or change its properties
