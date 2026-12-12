@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@awesome.me/webawesome": "^3.14.0",
-    "@substrat-run/elements": "^0.8.4",
+    "@substrat-run/elements": "^0.11.20",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
