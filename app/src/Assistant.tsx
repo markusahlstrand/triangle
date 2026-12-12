@@ -13,6 +13,7 @@ const conversations = new Map<string, AssistantModel>();
 function sourceFor(siteId: string): AssistantSource {
   return {
     async *send({ text, history }, { signal }) {
+      // boundary-lint-allow R14 /api/assistant is a harness route (src/assistant.ts), not a model operation
       const res = await fetch('/api/assistant', {
         method: 'POST',
         signal,
@@ -25,6 +26,7 @@ function sourceFor(siteId: string): AssistantSource {
           ],
         }),
       });
+      // boundary-lint-end R14
       const body = (await res.json().catch(() => ({}))) as {
         answer?: string;
         used?: string[];
@@ -64,10 +66,12 @@ export function AssistantDrawer(props: { siteId: string; siteName: string; onClo
     return () => clearTimeout(t);
   }, [props.siteId]);
   useEffect(() => {
+    // boundary-lint-allow R14 /api/assistant is a harness route (src/assistant.ts), not a model operation
     void fetch('/api/assistant', { headers: callerHeaders() })
       .then((r) => (r.ok ? r.json() : { available: false, model: null }))
       .then(setStatus)
       .catch(() => setStatus({ available: false, model: null }));
+    // boundary-lint-end R14
   }, []);
 
   return (

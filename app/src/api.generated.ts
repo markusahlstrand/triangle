@@ -6,8 +6,9 @@
 //   mirrorChoice.anchors → [string, string]
 //   mirrorChoice.candidates → [{ x: number; y: number }, { x: number; y: number }]
 //
-// Re-emit with `pnpm lint:client`; CI runs `pnpm lint:client --check` and fails on
-// drift, so the client cannot fall behind the model the way a hand-written one did.
+// Re-emit with `substrat client` (in the Substrat repository, `pnpm lint:client`). With
+// `--check` in CI it fails on drift, so the client cannot fall behind the model the way a
+// hand-written one did.
 //
 // Standalone on purpose: no imports, so the browser bundle carries no schema library
 // and `tools/declared-deps.mjs` has nothing to object to.
@@ -42,6 +43,23 @@ export interface Paged<T> {
   total: number | null;
 }
 
+/**
+ * A read that is named and not made: which one, with what input. `reads` builds them and
+ * `@substrat-run/app-client` takes them; a plain object, so it can be compared and kept.
+ */
+export interface ReadOf<T> {
+  readonly operation: string;
+  /** The method of this client that makes the same read by itself. */
+  readonly method: string;
+  readonly input?: Record<string, unknown>;
+  /** Answers a page of rows, and can be asked for more of them. */
+  readonly paged?: true;
+  /** Always made by its own method, because the answer carries headers this client has to see. */
+  readonly alone?: true;
+  /** Only a type: what the read answers. Never set. */
+  readonly answers?: T;
+}
+
 export interface ClientOptions {
   /** Prefixed to every declared path. Matches `mountOperations`' own default. */
   baseUrl?: string;
@@ -52,7 +70,7 @@ export interface ClientOptions {
   /**
    * Pull a message out of an error body.
    *
-   * The one thing here the model does NOT declare: a vertical picks its error
+   * The one thing here the model does NOT declare: an app picks its error
    * envelope in its own `app.onError`, so this is a best effort over the shapes in
    * use — `{ error }`, and problem+json's `detail`/`title` — and an app that
    * answers something else says so here rather than being guessed at.
@@ -201,7 +219,7 @@ export interface SiteSummary {
   plants: number;
 }
 
-/** Every operation this vertical binds to HTTP, one method each. */
+/** Every operation this app binds to HTTP, one method each. */
 export interface TriangleClient {
   /**
    * Apply a constraint (right angle, parallel, equal length, colinear)
@@ -349,7 +367,7 @@ export interface TriangleClient {
    *
    * Paged: walk it with `follow(page.next)` until `next` is `null`.
    */
-  timeline(input: { entityType: string; entityId: string; limit?: number; order?: "asc" | "desc" }): Promise<Paged<({ id: string; type: string; occurredAt: string; actor: string | { system: string } | { connection: string } | { capability: string } | { vertical: string; scope: string }; decodeError?: string; payload: unknown; authorization: { permission: string; grant?: string }[] | null; impersonation: { session: string; by: string } | null; delegation?: { actor: string } | null; piiClass: "none" | "pseudonymous" | "direct"; subjectId: string | null; operation: string | null; version: string | null; causedBy: string | null; invocationId: string | null })>>;
+  timeline(input: { entityType: string; entityId: string; limit?: number; order?: "asc" | "desc" }): Promise<Paged<({ id: string; type: string; occurredAt: string; actor: string | { system: string } | { connection: string } | { capability: string } | { vertical: string; scope: string }; decodeError?: string; payload: unknown; authorization: { permission: string; grant?: string }[] | null; impersonation: { session: string; by: string } | null; delegation?: { actor: string; client?: string } | null; piiClass: "none" | "pseudonymous" | "direct"; subjectId: string | null; operation: string | null; version: string | null; causedBy: string | null; invocationId: string | null; entitySeq?: number | null })>>;
 
   /**
    * Rename a feature, open or close it, retrace its run or change its properties
@@ -405,7 +423,38 @@ export interface TriangleClient {
    * already carries the filters, so there is nothing left for a caller to restate.
    */
   follow<T>(next: string): Promise<Paged<T>>;
+
+  /**
+   * Many reads in one request, `POST /reads`. `@substrat-run/app-client` writes the body and
+   * reads the answer; an app calls `live` instead of this.
+   */
+  askReads(body: unknown): Promise<Response>;
 }
+
+/** What a read answers: the rows of a page, and anything else as its method answers it. */
+type AnswerOf<M extends keyof TriangleClient> = TriangleClient[M] extends (...args: never[]) => Promise<infer A>
+  ? A extends { entries: infer Rows; next: string | null } ? Rows : A
+  : never;
+
+const read = <M extends keyof TriangleClient>(operation: string, method: M, how: { paged?: true; alone?: true } = {}) =>
+  (...[input]: TriangleClient[M] extends (...args: infer P) => unknown ? P : never): ReadOf<AnswerOf<M>> =>
+    ({ operation, method, ...(input === undefined ? {} : { input: input as Record<string, unknown> }), ...how });
+
+/** Every read, named with its input for `live`. Making one sends nothing. */
+export const reads = {
+  /** The garden as ASCII DXF (R12): points with Z = elevation, one layer per feature type, mature canopies */
+  exportDxf: read("garden/export-dxf", "exportDxf"),
+  /** A garden in full: points, tape pulls, constraints, features, plants and the current solve */
+  getSite: read("garden/get-site", "getSite"),
+  /** The gardens in this tenant, with their counts */
+  listSites: read("garden/list-sites", "listSites", { paged: true }),
+  /** The species library, alphabetical */
+  listSpecies: read("garden/list-species", "listSpecies", { paged: true }),
+  /** An entity's event history off the audit spine — why did the pool move 12 cm last Tuesday */
+  timeline: read("garden/timeline", "timeline", { paged: true }),
+  /** The caller's role hint for the app shell, derived from the same two grants every operation checks */
+  whoami: read("garden/whoami", "whoami"),
+};
 
 /**
  * The plumbing below is deliberately untyped against the interface above, and cast
@@ -601,6 +650,7 @@ export function createClient(options: ClientOptions = {}): TriangleClient {
       send("/species", "PUT", input, undefined),
     whoami: () =>
       send("/whoami", "GET", undefined, undefined),
+    askReads: (body: unknown) => raw(`${baseUrl}/reads`, 'POST', body),
     versions,
     follow: async (next: string) => {
       // The link names the API's OWN origin, which under a dev proxy is not the origin

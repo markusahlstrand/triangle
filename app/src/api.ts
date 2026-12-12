@@ -71,7 +71,9 @@ export const api = createClient({
  */
 export async function fetchCast(): Promise<Cast> {
   try {
+    // boundary-lint-allow R14 /api/cast is the dev server's own persona route, not a model operation
     const res = await fetch('/api/cast');
+    // boundary-lint-end R14
     if (!res.ok) return {};
     const body = (await res.json()) as Cast & { error?: string };
     return body.error ? {} : body;
@@ -121,7 +123,9 @@ export async function fetchSession(): Promise<Session> {
   const cast = await fetchCast();
   if (Object.keys(cast).length > 0) return { kind: 'dev', cast };
   try {
+    // boundary-lint-allow R14 /api/me is vertical-auth's session route (mountSession), not a model operation
     const res = await fetch('/api/me');
+    // boundary-lint-end R14
     if (res.ok) {
       const body = (await res.json()) as Me & { status?: string; firstSignInOpen?: boolean };
       if (body.status === 'not-a-member') {
