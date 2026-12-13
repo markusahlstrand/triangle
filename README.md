@@ -27,7 +27,7 @@ against the issuer chosen when the app was created.
 ```sh
 pnpm test                 # the scenario incl. denials, the served route table, model parity
 pnpm lint:boundaries      # the layer rules (also: npx @substrat-run/boundary-lint)
-pnpm typecheck            # node + worker targets
+pnpm typecheck            # node, worker and app targets
 pnpm lint:generated       # app/src/api.generated.ts + openapi.json match spec/model.ts
 ```
 

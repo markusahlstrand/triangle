@@ -53,7 +53,7 @@ src/seed.ts            host, tenants, demo cast, seed world               ← ha
 src/server.ts          the dev entrypoint (node + persona header)         ← harness
 src/worker.ts          the deployable Cloudflare worker + the auth seam   ← harness
 tools/emit.mts         renders api.generated.ts, openapi.json, model.json ← harness
-app/                   the React SPA (npm); api.generated.ts is emitted
+app/                   the React SPA, part of the root package (vite build app); api.generated.ts is emitted
 test/scenario.test.ts  the scenario — including the denials
 test/server.test.ts    the derived route table, served (401/403/400/404)
 test/model.test.ts     the model's fields == the journal's columns
@@ -95,6 +95,11 @@ point at its build output and `runtimeNeeds.build` must produce it — otherwise
 vertical serves the API and 404s on `/`, with every local gate green. Declare it in the same
 change that creates `app/`, not at deploy time. (`substrat push` refuses an undeclared UI,
 but by then you are already deploying.)
+
+**`app/` is not a package of its own.** Its dependencies live in the root `package.json`, there is one
+lockfile (`pnpm-lock.yaml` at the root), and it builds with `vite build app`. Never add an
+`app/package.json` or `app/package-lock.json`: `pnpm install` would not install it, and the dev
+loop would fail on a fresh clone.
 
 Among the hooks it passes, **`onConfigure` is the one you must not drop.** It is
 how per-instance settings reach the running app: the dashboard's Settings → Env
