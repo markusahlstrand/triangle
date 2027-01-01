@@ -27,7 +27,10 @@ import {
   MeasuredCm,
   SuspectsNote,
   MirrorSheet,
+  OpenRow,
+  PlantDetailSheet,
   PlantSheet,
+  ConstraintDetailSheet,
   ErrorNote,
   Guide,
   PointDetailSheet,
@@ -60,7 +63,9 @@ type SheetState =
   | { kind: 'constraint' }
   | { kind: 'feature'; feature: Feature | null }
   // `adding`: the library's "New species" form, `/plants/new?species=new`.
-  | { kind: 'plant'; adding?: boolean };
+  | { kind: 'plant'; adding?: boolean }
+  | { kind: 'plant-detail'; id: string }
+  | { kind: 'constraint-detail'; id: string };
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -429,8 +434,14 @@ function SiteView(props: {
         path = `${base}/plants/new`;
         if (s.adding) q.set('species', 'new');
         break;
+      case 'plant-detail':
+        path = `${base}/plants/${encodeURIComponent(s.id)}`;
+        break;
       case 'constraint':
         path = `${base}/constraints/new`;
+        break;
+      case 'constraint-detail':
+        path = `${base}/constraints/${encodeURIComponent(s.id)}`;
         break;
     }
     const qs = q.toString();
@@ -523,6 +534,12 @@ function SiteView(props: {
             onSelectMeasurement={(id) => {
               if (!picking) setSheet({ kind: 'measurement', id });
             }}
+            onSelectFeature={(feature) => {
+              if (!picking) setSheet({ kind: 'feature', feature });
+            }}
+            onSelectPlant={(id) => {
+              if (!picking) setSheet({ kind: 'plant-detail', id });
+            }}
             onPickSide={pickSide}
             onTrayPoint={(id) => setSheet({ kind: 'point', id })}
           />
@@ -590,7 +607,11 @@ function SiteView(props: {
             class="tabs"
             active={tab}
             onwa-tab-show={(e: CustomEvent<{ name: String }>) => {
-              if (e.target === e.currentTarget) setTab(String(e.detail.name) as Tab);
+              if (e.target !== e.currentTarget) return;
+              // The group reports a tab the route switched to as well (a plant's point opened
+              // over the list); navigating there again would drop the open sheet.
+              const shown = String(e.detail.name) as Tab;
+              if (shown !== tab) setTab(shown);
             }}
           >
             {TABS.map(([key, label]) => (
@@ -635,22 +656,27 @@ function SiteView(props: {
           {tab === 'plants' && (
             <>
               {site.plants.map((pl) => (
-                <div key={pl.id} className="row">
-                  <span>
-                    {pl.label ?? pl.species.common_name}
-                    <div className="hint" style={{ fontStyle: 'italic' }}>{pl.species.latin_name}</div>
-                  </span>
-                  <span className="right">
-                    at {byId.get(pl.point_id)?.name} · ⌀{pl.species.mature_canopy_m ?? '?'} m
-                    {!readOnly && (
+                <OpenRow
+                  key={pl.id}
+                  onOpen={() => setSheet({ kind: 'plant-detail', id: pl.id })}
+                  remove={
+                    !readOnly && (
                       <RemoveButton
                         what={pl.label ?? pl.species.common_name}
                         disabled={action.busy}
                         onClick={() => void action.run(() => api.removePlant({ plantId: pl.id }))}
                       />
-                    )}
+                    )
+                  }
+                >
+                  <span>
+                    {pl.label ?? pl.species.common_name}
+                    <span className="hint" style={{ display: 'block', fontStyle: 'italic' }}>{pl.species.latin_name}</span>
                   </span>
-                </div>
+                  <span className="right">
+                    at {byId.get(pl.point_id)?.name} · ⌀{pl.species.mature_canopy_m ?? '?'} m
+                  </span>
+                </OpenRow>
               ))}
               {!readOnly && (
                 <button className="pill" onClick={() => setSheet({ kind: 'plant' })}>
@@ -664,20 +690,23 @@ function SiteView(props: {
               {site.constraints.map((c) => {
                 const r = site.solve.constraintResidualsCm[c.id];
                 return (
-                  <div key={c.id} className="row">
-                    <span className={`residual ${r === undefined ? 'none' : r <= 2 ? 'good' : r <= 5 ? 'warn' : 'bad'}`} />
-                    <span>{constraintLabel(c, site)}</span>
-                    <span className="right">
-                      {r !== undefined ? `${r.toFixed(1)} cm` : '—'}
-                      {!readOnly && (
+                  <OpenRow
+                    key={c.id}
+                    onOpen={() => setSheet({ kind: 'constraint-detail', id: c.id })}
+                    remove={
+                      !readOnly && (
                         <RemoveButton
                           what={constraintLabel(c, site)}
                           disabled={action.busy}
                           onClick={() => void action.run(() => api.deleteConstraint({ constraintId: c.id }))}
                         />
-                      )}
-                    </span>
-                  </div>
+                      )
+                    }
+                  >
+                    <span className={`residual ${r === undefined ? 'none' : r <= 2 ? 'good' : r <= 5 ? 'warn' : 'bad'}`} />
+                    <span>{constraintLabel(c, site)}</span>
+                    <span className="right">{r !== undefined ? `${r.toFixed(1)} cm` : '—'}</span>
+                  </OpenRow>
                 );
               })}
               <div className="hint">
@@ -725,6 +754,8 @@ function SiteView(props: {
           onClose={close}
           onChanged={props.refresh}
           onAddMeasurementFrom={(id) => setSheet({ kind: 'add-measurement', from: id })}
+          onOpenMeasurement={(id) => setSheet({ kind: 'measurement', id })}
+          onOpenPlant={(id) => setSheet({ kind: 'plant-detail', id })}
         />
       )}
       {sheet.kind === 'measurement' && (
@@ -747,6 +778,28 @@ function SiteView(props: {
             pickSide(sheet.choice, side);
             setMirror(null);
           }}
+        />
+      )}
+      {sheet.kind === 'constraint-detail' && (
+        <ConstraintDetailSheet
+          key={sheet.id}
+          site={site}
+          constraintId={sheet.id}
+          readOnly={readOnly}
+          onClose={close}
+          onChanged={props.refresh}
+          onOpenPoint={(id) => setSheet({ kind: 'point', id })}
+        />
+      )}
+      {sheet.kind === 'plant-detail' && (
+        <PlantDetailSheet
+          key={sheet.id}
+          site={site}
+          plantId={sheet.id}
+          readOnly={readOnly}
+          onClose={close}
+          onChanged={props.refresh}
+          onOpenPoint={(id) => setSheet({ kind: 'point', id })}
         />
       )}
       {sheet.kind === 'constraint' && <ConstraintSheet site={site} onClose={close} onSaved={props.refresh} />}
@@ -780,8 +833,10 @@ function sheetOf(col: string | undefined, item: string | undefined, query: URLSe
     const f = site.features.find((x) => x.id === item);
     return f ? { kind: 'feature', feature: f } : { kind: 'none' };
   }
-  if (col === 'plants' && item === 'new') return { kind: 'plant', adding: query.get('species') === 'new' };
-  if (col === 'constraints' && item === 'new') return { kind: 'constraint' };
+  if (col === 'plants') {
+    return item === 'new' ? { kind: 'plant', adding: query.get('species') === 'new' } : { kind: 'plant-detail', id: item };
+  }
+  if (col === 'constraints') return item === 'new' ? { kind: 'constraint' } : { kind: 'constraint-detail', id: item };
   return { kind: 'none' };
 }
 
@@ -857,22 +912,27 @@ function MeasureTab(props: {
       {sorted.map((m) => {
         const r = site.solve.measurementResidualsCm[m.id];
         return (
-          <div key={m.id} className="row">
+          <OpenRow
+            key={m.id}
+            onOpen={() => props.onOpenMeasurement(m.id)}
+            remove={
+              !props.readOnly && (
+                <RemoveButton
+                  what={`${byId.get(m.point_a)?.name} → ${byId.get(m.point_b)?.name}`}
+                  disabled={action.busy}
+                  onClick={() => void action.run(() => api.deleteMeasurement({ measurementId: m.id }))}
+                />
+              )
+            }
+          >
             <span className={`residual ${r === undefined ? 'none' : r <= 2 ? 'good' : r <= 5 ? 'warn' : 'bad'}`} />
             <span className="mono">
               {byId.get(m.point_a)?.name} → {byId.get(m.point_b)?.name}
             </span>
             <span className="right">
               <MeasuredCm distanceM={m.distance_m} residualCm={r} verified={m.verified_at !== null} />
-              {!props.readOnly && (
-                <RemoveButton
-                  what={`${byId.get(m.point_a)?.name} → ${byId.get(m.point_b)?.name}`}
-                  disabled={action.busy}
-                  onClick={() => void action.run(() => api.deleteMeasurement({ measurementId: m.id }))}
-                />
-              )}
             </span>
-          </div>
+          </OpenRow>
         );
       })}
       {!props.readOnly && (

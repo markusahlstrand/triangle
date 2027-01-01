@@ -489,6 +489,44 @@ const operations = {
     return { measurementId: id, measurement, solve };
   },
 
+  /**
+   * A corrected distance keeps its row: same id and history, and the same place in creation
+   * order, which is what a neighbour's chosen side is read against. The tick goes, because
+   * what was verified was the old number.
+   */
+  'garden/update-measurement': async (ctx, input) => {
+    assertAllowed(await ctx.check(GARDEN_PERM.manage));
+    const m = ctx.sql.query<MeasurementRow>('SELECT * FROM garden_measurements WHERE id = ?', [
+      input.measurementId,
+    ])[0];
+    if (!m) throw substratError('not_found', `measurement not found: ${input.measurementId}`);
+    const distanceM = input.distanceCm / 100;
+    const verifiedAt = distanceM === m.distance_m ? m.verified_at : null;
+    ctx.sql.exec('UPDATE garden_measurements SET distance_m = ?, verified_at = ? WHERE id = ?', [
+      distanceM,
+      verifiedAt,
+      m.id,
+    ]);
+    const [a, b] = assertPointsOfSite(ctx, m.site_id, [m.point_a, m.point_b]) as [PointRow, PointRow];
+    ctx.emit({
+      type: 'garden.measurement-updated',
+      schemaVersion: 1,
+      entity: { entityType: 'measurement', entityId: m.id },
+      piiClass: 'none',
+      payload: {
+        siteId: m.site_id,
+        measurementId: m.id,
+        pointA: { id: a.id, name: a.name },
+        pointB: { id: b.id, name: b.name },
+        previousCm: cm(m.distance_m),
+        distanceCm: input.distanceCm,
+        verifiedAt,
+      },
+    });
+    const solve = runSolve(ctx, m.site_id, true);
+    return { measurementId: m.id, measurement: { ...m, distance_m: distanceM, verified_at: verifiedAt }, solve };
+  },
+
   'garden/set-measurement-verified': async (ctx, input) => {
     assertAllowed(await ctx.check(GARDEN_PERM.manage));
     const m = ctx.sql.query<MeasurementRow>('SELECT * FROM garden_measurements WHERE id = ?', [

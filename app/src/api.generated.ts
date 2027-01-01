@@ -381,6 +381,13 @@ export interface TriangleClient {
   updateFeature(input: { featureId: string; name?: string; closed?: boolean; vertices?: { pointId: string; curvedToNext?: boolean }[]; props?: Record<string, unknown> }): Promise<Feature>;
 
   /**
+   * Correct the distance of a tape pull, in centimeters; a changed pull is no longer verified
+   *
+   * `PUT /measurements/{measurementId}/distance` — `garden/update-measurement`
+   */
+  updateMeasurement(input: { measurementId: string; distanceCm: number }): Promise<{ measurementId: string; measurement: Measurement; solve: SolveReport }>;
+
+  /**
    * Rename a point, set its elevation or note, or lock its position
    *
    * `PATCH /points/{pointId}` — `garden/update-point`
@@ -644,6 +651,8 @@ export function createClient(options: ClientOptions = {}): TriangleClient {
       page(`/entities/${encodeURIComponent(String(input.entityType))}/${encodeURIComponent(String(input.entityId))}/timeline`, "GET", undefined, omit(input, ["entityType","entityId"])),
     updateFeature: (input: Args) =>
       guarded("feature", input.featureId, `/features/${encodeURIComponent(String(input.featureId))}`, "PATCH", omit(input, ["featureId"]), undefined),
+    updateMeasurement: (input: Args) =>
+      send(`/measurements/${encodeURIComponent(String(input.measurementId))}/distance`, "PUT", omit(input, ["measurementId"]), undefined),
     updatePoint: (input: Args) =>
       guarded("point", input.pointId, `/points/${encodeURIComponent(String(input.pointId))}`, "PATCH", omit(input, ["pointId"]), undefined),
     upsertSpecies: (input: Args) =>

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import type { MirrorChoice, Point, SitePayload } from './api';
+import type { Feature, MirrorChoice, Point, SitePayload } from './api';
 
 // ============================================================================
 // The map — the identity of the app. An SVG canvas in garden meters (y up),
@@ -95,6 +95,8 @@ export function GardenMap(props: {
   pendingMirror: MirrorChoice | null;
   onSelectPoint: (id: string) => void;
   onSelectMeasurement: (id: string) => void;
+  onSelectFeature: (feature: Feature) => void;
+  onSelectPlant: (id: string) => void;
   onPickSide: (choice: MirrorChoice, side: 1 | -1) => void;
   onTrayPoint: (id: string) => void;
 }) {
@@ -203,17 +205,28 @@ export function GardenMap(props: {
             .filter((p): p is NonNullable<typeof p> => p !== null);
           if (pts.length < 2) return null;
           const style = FEATURE_STYLE[f.type] ?? FEATURE_STYLE['fence']!;
+          const d = samplePath(pts, f.closed === 1);
           return (
-            <path
+            <g
               key={f.id}
-              d={samplePath(pts, f.closed === 1)}
-              fill={f.closed === 1 ? (style.fill ?? 'none') : 'none'}
-              stroke={style.stroke}
-              strokeWidth={style.width}
-              strokeDasharray={style.dash}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
+              onClick={(e) => {
+                e.stopPropagation();
+                props.onSelectFeature(f);
+              }}
+              style={{ cursor: 'pointer' }}
+            >
+              {/* A wide invisible stroke: a fence or a path is far too thin to hit with a finger. */}
+              <path d={d} fill="none" stroke="transparent" strokeWidth={dot * 2} />
+              <path
+                d={d}
+                fill={f.closed === 1 ? (style.fill ?? 'none') : 'none'}
+                stroke={style.stroke}
+                strokeWidth={style.width}
+                strokeDasharray={style.dash}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            </g>
           );
         })}
 
@@ -224,7 +237,14 @@ export function GardenMap(props: {
             if (!p || p.x === null || p.y === null) return null;
             const r = (pl.species.mature_canopy_m ?? 1) / 2;
             return (
-              <g key={pl.id}>
+              <g
+                key={pl.id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  props.onSelectPlant(pl.id);
+                }}
+                style={{ cursor: 'pointer' }}
+              >
                 <circle
                   cx={p.x}
                   cy={-p.y}

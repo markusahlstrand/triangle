@@ -151,6 +151,35 @@ button {
 .row:first-of-type {
   border-top: 1px solid var(--border);
 }
+/* A row that opens its thing: the button fills it, a remove control sits beside it. */
+.row.openable {
+  padding: 0;
+  gap: 0;
+  border-top: 1px solid var(--border);
+}
+.row.openable + .row.openable {
+  margin-top: -1px;
+}
+.row-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  font: inherit;
+  text-align: left;
+}
+.row-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .row-open:hover,
+  button.row:hover {
+    background: var(--accent-bg);
+  }
+}
 .row .mono {
   font: 500 13px var(--mono);
 }
@@ -305,8 +334,12 @@ wa-textarea::part(label) {
   gap: 8px;
   align-items: flex-end;
 }
+.inline-field > wa-button {
+  flex: none;
+}
 .inline-field > wa-input {
   flex: 1;
+  min-width: 0;
 }
 wa-input::part(hint),
 wa-select::part(hint),

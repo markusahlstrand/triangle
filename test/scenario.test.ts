@@ -148,7 +148,38 @@ describe('triangle scenario', () => {
     );
     expect(unverified.measurement.verified_at).toBeNull();
 
-    // Deleting the bad pull restores the survey.
+    // Correcting the distance fixes the survey in place: same row, the tick gone, both numbers
+    // on the record. The viewer may not.
+    await markus.invoke('garden/set-measurement-verified', { measurementId: lying.measurement.id, verified: true });
+    await expect(
+      vera.invoke('garden/update-measurement', { measurementId: lying.measurement.id, distanceCm: 1487 }),
+    ).rejects.toThrow(/permission denied/);
+    const corrected = await markus.invoke<{
+      measurement: { id: string; distance_m: number; verified_at: string | null };
+      solve: SolveReport;
+    }>('garden/update-measurement', { measurementId: lying.measurement.id, distanceCm: 1487 });
+    expect(corrected.measurement).toMatchObject({ id: lying.measurement.id, distance_m: 14.87, verified_at: null });
+    expect(corrected.solve.rmsCm).toBeLessThan(lying.solve.rmsCm);
+    const stored = await markus.invoke<SitePayload>('garden/get-site', { siteId: w.siteId });
+    expect(stored.measurements.find((m) => m.id === lying.measurement.id)).toMatchObject({ distance_m: 14.87, verified_at: null });
+    const log = await markus.invoke<{ entries: { type: string; payload: unknown }[] }>('garden/timeline', {
+      entityType: 'measurement',
+      entityId: lying.measurement.id,
+      limit: 10,
+    });
+    expect(log.entries.find((e) => e.type === 'garden.measurement-updated')?.payload).toMatchObject({
+      previousCm: 1495,
+      distanceCm: 1487,
+    });
+    // Saving the same number again is no change, so a tick stays.
+    await markus.invoke('garden/set-measurement-verified', { measurementId: lying.measurement.id, verified: true });
+    const same = await markus.invoke<{ measurement: { verified_at: string | null } }>('garden/update-measurement', {
+      measurementId: lying.measurement.id,
+      distanceCm: 1487,
+    });
+    expect(same.measurement.verified_at).not.toBeNull();
+
+    // Deleting the pull leaves the survey as it was.
     const restored = await markus.invoke<{ solve: SolveReport }>('garden/delete-measurement', {
       measurementId: lying.measurement.id,
     });

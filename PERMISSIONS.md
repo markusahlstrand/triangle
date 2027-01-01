@@ -70,6 +70,7 @@ shapes.
 | `garden/solve` | `garden:manage` | the scope | `garden` |
 | `garden/timeline` | `garden:read` | the scope | `garden` |
 | `garden/update-feature` | `garden:manage` | the scope | `garden` |
+| `garden/update-measurement` | `garden:manage` | the scope | `garden` |
 | `garden/update-point` | `garden:manage` | the scope | `garden` |
 | `garden/upsert-species` | `garden:manage` | the scope | `garden` |
 | `garden/whoami` | `garden:read` | the scope | `garden` |

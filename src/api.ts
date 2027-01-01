@@ -20,6 +20,7 @@ export const API = apiCatalogFrom(gardenOperations, {
   'garden/delete-point': { tag: 'Survey' },
   'garden/choose-side': { tag: 'Survey', description: 'A point with exactly two distances has two mirror candidates.' },
   'garden/add-measurement': { tag: 'Survey', description: 'Entered in centimeters as the tape reads; stored in meters.' },
+  'garden/update-measurement': { tag: 'Survey', description: 'A changed distance drops the verified mark: what was verified was the old number.' },
   'garden/delete-measurement': { tag: 'Survey' },
   'garden/preview-constraint': { tag: 'Constraints', description: 'Read-only: reports what the constraint would move before it is applied.' },
   'garden/add-constraint': { tag: 'Constraints', description: 'Assumptions enter the adjustment at half the weight of tape measurements.' },
