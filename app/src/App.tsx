@@ -64,7 +64,8 @@ type SheetState =
   | { kind: 'feature'; feature: Feature | null }
   // `adding`: the library's "New species" form, `/plants/new?species=new`.
   | { kind: 'plant'; adding?: boolean }
-  | { kind: 'plant-detail'; id: string }
+  // `editing`: its species' form, `/plants/:id?species=edit`.
+  | { kind: 'plant-detail'; id: string; editing?: boolean }
   | { kind: 'constraint-detail'; id: string };
 
 export default function App() {
@@ -436,6 +437,7 @@ function SiteView(props: {
         break;
       case 'plant-detail':
         path = `${base}/plants/${encodeURIComponent(s.id)}`;
+        if (s.editing) q.set('species', 'edit');
         break;
       case 'constraint':
         path = `${base}/constraints/new`;
@@ -797,6 +799,8 @@ function SiteView(props: {
           site={site}
           plantId={sheet.id}
           readOnly={readOnly}
+          editing={sheet.editing === true}
+          onEditing={(editing) => setSheet({ kind: 'plant-detail', id: sheet.id, editing })}
           onClose={close}
           onChanged={props.refresh}
           onOpenPoint={(id) => setSheet({ kind: 'point', id })}
@@ -834,7 +838,7 @@ function sheetOf(col: string | undefined, item: string | undefined, query: URLSe
     return f ? { kind: 'feature', feature: f } : { kind: 'none' };
   }
   if (col === 'plants') {
-    return item === 'new' ? { kind: 'plant', adding: query.get('species') === 'new' } : { kind: 'plant-detail', id: item };
+    return item === 'new' ? { kind: 'plant', adding: query.get('species') === 'new' } : { kind: 'plant-detail', id: item, editing: query.get('species') === 'edit' };
   }
   if (col === 'constraints') return item === 'new' ? { kind: 'constraint' } : { kind: 'constraint-detail', id: item };
   return { kind: 'none' };
