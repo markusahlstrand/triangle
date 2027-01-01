@@ -133,13 +133,16 @@ function residualsCm(residuals: Map<string, number>): Record<string, number> {
  * writer of garden_points.x/y/status. Returns what moved, in cm, so every
  * caller can show a before/after (concept §2: nothing moves silently).
  */
-function runSolve(ctx: OperationContext, siteId: string, persist: boolean): SolveReport {
+function runSolve(ctx: OperationContext, siteId: string, persist: boolean, resided?: string): SolveReport {
   const { points, measurements, constraints } = loadSurvey(ctx, siteId);
   const { solvePoints, solveMeasurements, solveConstraints } = toSolverInput(
     points,
     measurements,
     constraints,
   );
+  // A point whose side was just changed is stored on the side it is leaving: that is no evidence
+  // of which way round the map lies.
+  for (const p of solvePoints) if (p.id === resided && !p.locked) p.x = p.y = null;
   const result = solveGarden(solvePoints, solveMeasurements, solveConstraints);
 
   const moved: SolveReport['moved'] = [];
@@ -447,7 +450,7 @@ const operations = {
       piiClass: 'none',
       payload: { siteId: point.site_id, pointId: point.id, changes: { side: input.side } },
     });
-    const solve = runSolve(ctx, point.site_id, true);
+    const solve = runSolve(ctx, point.site_id, true, point.id);
     return { pointId: point.id, point: pointOr404(ctx, point.id), solve };
   },
 

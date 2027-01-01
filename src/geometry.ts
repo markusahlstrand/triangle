@@ -25,7 +25,8 @@ export interface SolvePoint {
   locked: boolean;
   /** Mirror choice: sign of cross(anchorB−anchorA, P−anchorA); null = not chosen. */
   side: -1 | 1 | null;
-  /** Stored coordinates — only trusted when `locked`. */
+  /** Stored coordinates (the last solve). Trusted as a position only when `locked`; otherwise they
+   *  only settle which way round the survey lies when the tape cannot tell it from its mirror image. */
   x: number | null;
   y: number | null;
 }
@@ -159,22 +160,100 @@ export function solveGarden(
   const worst = Math.max(0, ...incremental.measurementResiduals.values());
   const allPlaced = incremental.placed.length + incremental.needsSide.length === placeable(points, measurements);
   if (allPlaced && worst <= GLOBAL_FALLBACK_M) return incremental;
-  let best = incremental;
-  const consider = (r: SolveResult) => {
-    if (r.placed.length > best.placed.length || (r.placed.length === best.placed.length && fitOf(r) < fitOf(best) - FIT_TIE_M2)) {
-      best = r;
-    }
-  };
-  // A point hanging on two distances says nothing about where the others are, but it does shift
-  // the global guess for all of them, enough to walk the whole survey into a worse fit or its
-  // mirror image. So solve without such points first and hang them on the answer. Considered
-  // before the full-network guesses, which must fit genuinely better to replace it.
-  const core = coreOf(points, measurements, constraints);
-  if (core.length < points.length && core.length >= 3) {
-    consider(solveFrom(points, measurements, constraints, solveGarden(core, measurements, constraints).coords));
+  // What hangs on two distances says nothing about where the others are, but it does shift the
+  // global guess for all of them, enough to walk the survey into a worse fit. The same goes for
+  // two clusters that meet only in the baseline. So solve each rigid cluster by itself, put them
+  // together the way round the map has them, and hang the rest on that.
+  const clusters = clustersOf(points, measurements, constraints);
+  const wanted = intendedMap(points, measurements);
+  const held = clusters.map((c) =>
+    c.length === points.length - 2
+      ? solveAnyStart(points, measurements, constraints, incremental) // nothing hangs: the cluster is the survey
+      : solveAnyStart([...points.slice(0, 2), ...c], measurements, constraints),
+  );
+  const seeds = new Map<string, XY>();
+  clusters.forEach((c, i) => facing(c, held[i]!.coords, wanted).forEach((at, id) => seeds.set(id, at)));
+  const hung = solveFrom(points, measurements, constraints, seeds);
+  const everyone = hung.placed.length + hung.needsSide.length === placeable(points, measurements);
+  // The clusters fit together about as well as they fit alone: no other start will do better.
+  if (everyone && fitOf(hung) <= 1.1 * held.reduce((t, h) => t + fitOf(h), 0) + FIT_TIE_M2) return hung;
+
+  const best = betterOf(hung, solveAnyStart(points, measurements, constraints, incremental));
+  if (best === hung) return hung;
+  // Another start won: turn its clusters the way the map has them, if the tape allows it.
+  const turned = new Map<string, XY>();
+  for (const c of clusters) facing(c, best.coords, wanted).forEach((at, id) => turned.set(id, at));
+  if ([...turned].every(([id, at]) => at.y === best.coords.get(id)!.y)) return best;
+  return betterOf(solveFrom(points, measurements, constraints, turned), best);
+}
+
+/** `b` only when it places more points or fits genuinely better; a tie stays with `a`. */
+function betterOf(a: SolveResult, b: SolveResult): SolveResult {
+  if (b.placed.length !== a.placed.length) return b.placed.length > a.placed.length ? b : a;
+  return fitOf(b) < fitOf(a) - FIT_TIE_M2 ? b : a;
+}
+
+/** The best of the incremental placement and the two global starts. */
+function solveAnyStart(
+  points: SolvePoint[],
+  measurements: SolveMeasurement[],
+  constraints: SolveConstraint[],
+  incremental: SolveResult = solveFrom(points, measurements, constraints),
+): SolveResult {
+  const worst = Math.max(0, ...incremental.measurementResiduals.values());
+  if (incremental.placed.length === points.length && worst <= GLOBAL_FALLBACK_M) return incremental;
+  return globalSeeds(points, measurements).reduce(
+    (best, seeds) => betterOf(best, solveFrom(points, measurements, constraints, seeds)),
+    incremental,
+  );
+}
+
+/**
+ * The stored map, as the person means it. The tape cannot tell a cluster from its mirror image
+ * across the baseline, so the stored map decides which one is shown: a survey never turns over
+ * because something was added to it. But a side chosen against the baseline itself does say which
+ * way is up, so a stored map that contradicts those choices is read turned over.
+ */
+function intendedMap(points: SolvePoint[], measurements: SolveMeasurement[]): Map<string, XY> {
+  if (points.some((p) => p.locked)) return new Map(); // locked points already hold the survey one way round
+  const [origin, baseline] = points;
+  const tapedTo = (id: string, other: string) =>
+    measurements.some((m) => m.d > 0 && ((m.a === id && m.b === other) || (m.b === id && m.a === other)));
+  let agree = 0;
+  const map = new Map<string, XY>();
+  for (const p of points.slice(2)) {
+    if (p.x === null || p.y === null) continue;
+    map.set(p.id, { x: p.x, y: p.y });
+    if (p.side !== null && tapedTo(p.id, origin!.id) && tapedTo(p.id, baseline!.id)) agree += Math.sign(p.y) * p.side;
   }
-  for (const seeds of globalSeeds(points, measurements)) consider(solveFrom(points, measurements, constraints, seeds));
-  return best;
+  if (agree < 0) for (const [id, at] of map) map.set(id, { x: at.x, y: -at.y });
+  return map;
+}
+
+/** A cluster's positions, or their mirror image across the baseline — whichever is nearer the map. */
+function facing(cluster: SolvePoint[], coords: Map<string, XY>, map: Map<string, XY>): Map<string, XY> {
+  const own = new Map(cluster.filter((p) => coords.has(p.id)).map((p) => [p.id, coords.get(p.id)!]));
+  // |c − m|² against |mirror(c) − m|² differ only by the cross term in y.
+  let along = 0;
+  for (const [id, c] of own) along += c.y * (map.get(id)?.y ?? 0);
+  return along < 0 ? new Map([...own].map(([id, c]) => [id, { x: c.x, y: -c.y }])) : own;
+}
+
+/**
+ * The core, without the two frame points, split into the clusters that hold together by
+ * themselves: taped to each other, or in one constraint, without going through the frame.
+ */
+function clustersOf(points: SolvePoint[], measurements: SolveMeasurement[], constraints: SolveConstraint[]): SolvePoint[][] {
+  const frame = new Set(points.slice(0, 2).map((p) => p.id));
+  const inner = coreOf(points, measurements, constraints).filter((p) => !frame.has(p.id));
+  const group = new Map(inner.map((p) => [p.id, p.id]));
+  const join = (ids: string[]) => {
+    const own = ids.filter((id) => group.has(id)).map((id) => group.get(id)!);
+    for (const [id, g] of group) if (own.includes(g)) group.set(id, own[0]!);
+  };
+  for (const m of measurements) if (m.d > 0) join([m.a, m.b]);
+  for (const c of constraints) join(c.points);
+  return [...new Set(group.values())].map((g) => inner.filter((p) => group.get(p.id) === g));
 }
 
 /** Fits closer than this (m², summed) are the same fit — typically a survey and its mirror image. */
@@ -420,7 +499,7 @@ function solveFrom(
   }
 
   type ResidualFn = () => number;
-  const residualFns: { fn: ResidualFn; weight: number }[] = [];
+  const residualFns: { fn: ResidualFn; weight: number; of: readonly string[] }[] = [];
   const measResidual = new Map<string, ResidualFn>();
   const consResidual = new Map<string, ResidualFn>();
 
@@ -431,6 +510,7 @@ function solveFrom(
     residualFns.push({
       fn: () => dist(coords.get(a)!, coords.get(b)!) - d,
       weight: verifiedPairs.has(key) ? VERIFIED_WEIGHT : 1,
+      of: [a, b],
     });
     // The FIT uses the pair average, but each tape pull REPORTS against its own
     // number — two disagreeing pulls of the same pair must both show it.
@@ -479,7 +559,7 @@ function solveFrom(
         });
       }
     }
-    for (const fn of fns) residualFns.push({ fn, weight: CONSTRAINT_WEIGHT });
+    for (const fn of fns) residualFns.push({ fn, weight: CONSTRAINT_WEIGHT, of: c.points });
     const all = fns;
     consResidual.set(c.id, () => Math.max(...all.map((f) => Math.abs(f())), 0));
   }
@@ -492,7 +572,7 @@ function solveFrom(
     let crossed = false;
     for (const p of points) {
       if (p.locked || p.side === null || !coords.has(p.id) || p === origin || p === baseline) continue;
-      const ns = neighboursOf(p.id);
+      const ns = neighboursOf(p.id).filter((n) => coords.has(n.anchor));
       if (ns.length !== 2) continue;
       const [a, b] = ns.sort((m, n) => order.get(m.anchor)! - order.get(n.anchor)!);
       const A = coords.get(a!.anchor);
@@ -542,9 +622,11 @@ function solveFrom(
 function gaussNewton(
   vars: { id: string; axis: 'x' | 'y' }[],
   coords: Map<string, XY>,
-  residualFns: { fn: () => number; weight: number }[],
+  /** `of`: the points a residual depends on — moving any other leaves it unchanged. */
+  residualFns: { fn: () => number; weight: number; of: readonly string[] }[],
 ): void {
   const n = vars.length;
+  const touching = vars.map((v) => residualFns.flatMap((r, i) => (r.of.includes(v.id) ? [i] : [])));
   const get = (i: number) => coords.get(vars[i]!.id)![vars[i]!.axis];
   const set = (i: number, v: number) => {
     coords.get(vars[i]!.id)![vars[i]!.axis] = v;
@@ -564,20 +646,19 @@ function gaussNewton(
     for (let j = 0; j < n; j++) {
       const v0 = get(j);
       set(j, v0 + h);
-      const r1 = residuals();
+      for (const i of touching[j]!) J[i]![j] = (residualFns[i]!.fn() * residualFns[i]!.weight - r0[i]!) / h;
       set(j, v0);
-      for (let i = 0; i < m; i++) J[i]![j] = (r1[i]! - r0[i]!) / h;
     }
     // Normal equations with LM damping: (JᵀJ + λI) δ = −Jᵀr
     const A: number[][] = Array.from({ length: n }, () => new Array<number>(n + 1).fill(0));
     for (let a = 0; a < n; a++) {
-      for (let b = 0; b < n; b++) {
+      for (let b = a; b < n; b++) {
         let s = 0;
-        for (let i = 0; i < m; i++) s += J[i]![a]! * J[i]![b]!;
-        A[a]![b] = s + (a === b ? lambda : 0);
+        for (const i of touching[a]!) s += J[i]![a]! * J[i]![b]!;
+        A[a]![b] = A[b]![a] = s + (a === b ? lambda : 0); // JᵀJ is symmetric
       }
       let s = 0;
-      for (let i = 0; i < m; i++) s += J[i]![a]! * r0[i]!;
+      for (const i of touching[a]!) s += J[i]![a]! * r0[i]!;
       A[a]![n] = -s;
     }
     const delta = solveLinear(A, n);
@@ -608,13 +689,21 @@ function solveLinear(A: number[][], n: number): number[] | null {
     }
     if (Math.abs(A[pivot]![col]!) < EPS) return null;
     [A[col], A[pivot]] = [A[pivot]!, A[col]!];
-    for (let row = 0; row < n; row++) {
-      if (row === col) continue;
-      const f = A[row]![col]! / A[col]![col]!;
-      for (let k = col; k <= n; k++) A[row]![k]! -= f * A[col]![k]!;
+    const pivotRow = A[col]!;
+    for (let row = col + 1; row < n; row++) {
+      const r = A[row]!;
+      const f = r[col]! / pivotRow[col]!;
+      if (f === 0) continue;
+      for (let k = col; k <= n; k++) r[k]! -= f * pivotRow[k]!;
     }
   }
-  return A.map((row, i) => row[n]! / row[i]!);
+  const x = new Array<number>(n).fill(0);
+  for (let row = n - 1; row >= 0; row--) {
+    let s = A[row]![n]!;
+    for (let k = row + 1; k < n; k++) s -= A[row]![k]! * x[k]!;
+    x[row] = s / A[row]![row]!;
+  }
+  return x;
 }
 
 // ── Blunder detection ───────────────────────────────────────────────────────
@@ -677,7 +766,8 @@ export function findSuspects(
 
   for (const m of measurements) {
     if (m.verified || !base.measurementResiduals.has(m.id)) continue;
-    const without = solveGarden(points, measurements.filter((x) => x.id !== m.id), constraints);
+    const others = measurements.filter((x) => x.id !== m.id);
+    const without = solveGarden(sidesAsPlaced(points, others, [m.a, m.b], base.coords), others, constraints);
     const a = without.coords.get(m.a);
     const b = without.coords.get(m.b);
     if (!a || !b) continue;
@@ -695,14 +785,36 @@ export function findSuspects(
   // around it can be right and still disagree, if the side is the wrong one: flip it and see.
   for (const p of points) {
     if (p.side === null || p.locked || !base.coords.has(p.id)) continue;
-    const flipped = points.map((q) => (q.id === p.id ? { ...q, side: (p.side === 1 ? -1 : 1) as -1 | 1 } : q));
+    const flipped = points.map((q) => (q.id === p.id ? { ...q, side: (p.side === 1 ? -1 : 1) as -1 | 1, x: null, y: null } : q));
     const without = solveGarden(flipped, measurements, constraints);
     const from = base.coords.get(p.id)!;
     const to = without.coords.get(p.id);
     if (!to) continue;
     consider('side', p.id, without, dist(from, to), null);
   }
-  return out.sort((x, y) => y.explains - x.explains).slice(0, limit);
+  // Equally good explanations (to the percent): the smaller slip of the tape first.
+  const share = (x: Suspect) => Math.round(x.explains * 100);
+  return out.sort((x, y) => share(y) - share(x) || x.offBy - y.offBy).slice(0, limit);
+}
+
+/**
+ * A side is read against a point's first two taped neighbours. Leaving a pull out can change which
+ * two those are, and the stored sign would then put the point in the mirror, hundreds of cm from
+ * the tape. So re-read the side of the pull's ends from where the full survey has them.
+ */
+function sidesAsPlaced(points: SolvePoint[], measurements: SolveMeasurement[], ends: string[], coords: Map<string, XY>): SolvePoint[] {
+  const order = new Map(points.map((p, i) => [p.id, i]));
+  return points.map((p) => {
+    if (p.side === null || !ends.includes(p.id)) return p;
+    const ns = new Set<string>();
+    for (const m of measurements) {
+      if (m.a === p.id) ns.add(m.b);
+      if (m.b === p.id) ns.add(m.a);
+    }
+    const [a, b] = [...ns].filter((id) => order.has(id)).sort((x, y) => order.get(x)! - order.get(y)!);
+    const [A, B, at] = [a && coords.get(a), b && coords.get(b), coords.get(p.id)];
+    return A && B && at ? { ...p, side: sideOf(A, B, at) } : p;
+  });
 }
 
 /** A constraint's residual (meters, as the adjustment measures it) at the given coordinates. */
