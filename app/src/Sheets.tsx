@@ -1012,9 +1012,9 @@ export function PlantSheet(props: {
         </>
       )}
       {!picked && adding && (
-        <NewSpeciesForm
+        <SpeciesForm
           onCancel={() => props.onAdding(false)}
-          onCreated={(s) => {
+          onSaved={(s) => {
             // Straight on to placing it: the library is re-read when the sheet next shows it.
             setPicked(s);
             props.onAdding(false);
@@ -1074,15 +1074,45 @@ export function PlantDetailSheet(props: {
   site: SitePayload;
   plantId: string;
   readOnly: boolean;
+  /** The species form is open — route state (`?species=edit`), not a copy here. */
+  editing: boolean;
+  onEditing: (editing: boolean) => void;
   onClose: () => void;
   onChanged: () => Promise<void>;
   onOpenPoint: (id: string) => void;
 }) {
   const action = useAction(props.onChanged);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const pl = props.site.plants.find((x) => x.id === props.plantId);
   if (!pl) return null;
   const s = pl.species;
   const point = props.site.points.find((p) => p.id === pl.point_id);
+  const ofSpecies = props.site.plants.filter((x) => x.species_id === pl.species_id).length;
+  if (props.editing && !props.readOnly) {
+    return (
+      <Sheet title={`Edit ${s.common_name}`} onClose={props.onClose}>
+        <div className="hint">
+          These belong to the species, so they change for every {s.common_name}
+          {ofSpecies > 1 ? ` — ${ofSpecies} in this garden` : ''}.
+        </div>
+        <SpeciesForm
+          existing={s}
+          onCancel={() => props.onEditing(false)}
+          onSaved={async () => {
+            await props.onChanged();
+            // Closed while saving, or the garden gone with a failed refresh: leave the URL alone.
+            if (mounted.current) props.onEditing(false);
+          }}
+        />
+      </Sheet>
+    );
+  }
   return (
     <Sheet title={pl.label ?? s.common_name} onClose={props.onClose}>
       {action.error && <ErrorNote>{action.error}</ErrorNote>}
@@ -1101,6 +1131,11 @@ export function PlantDetailSheet(props: {
         {s.years_to_mature ? ` in ~${s.years_to_mature} years` : ''}.
         {pl.planted_on ? ` Planted ${pl.planted_on}.` : ''}
       </div>
+      {!props.readOnly && (
+        <wa-button appearance="outlined" disabled={action.busy} onClick={() => props.onEditing(true)}>
+          Edit size &amp; species
+        </wa-button>
+      )}
       {pl.note && <div className="meta">{pl.note}</div>}
       {point && (
         <div>
@@ -1147,13 +1182,15 @@ const optionalNumber = (text: string): number | undefined => {
 };
 const positiveOrAbsent = (n: number | undefined) => n === undefined || (Number.isFinite(n) && n > 0);
 
-function NewSpeciesForm(props: { onCancel: () => void; onCreated: (s: Species) => void }) {
-  const [commonName, setCommonName] = useState('');
-  const [latinName, setLatinName] = useState('');
-  const [category, setCategory] = useState<Species['category']>('shrub');
-  const [canopy, setCanopy] = useState('');
-  const [height, setHeight] = useState('');
-  const [years, setYears] = useState('');
+/** A species' own facts: a new one for the library, or (`existing`) a correction to one in it. */
+function SpeciesForm(props: { existing?: Species; onCancel: () => void; onSaved: (s: Species) => Promise<void> | void }) {
+  const old = props.existing;
+  const [commonName, setCommonName] = useState(old?.common_name ?? '');
+  const [latinName, setLatinName] = useState(old?.latin_name ?? '');
+  const [category, setCategory] = useState<Species['category']>(old?.category ?? 'shrub');
+  const [canopy, setCanopy] = useState(old?.mature_canopy_m?.toString() ?? '');
+  const [height, setHeight] = useState(old?.mature_height_m?.toString() ?? '');
+  const [years, setYears] = useState(old?.years_to_mature?.toString() ?? '');
   const action = useAction(async () => {});
 
   const canopyM = optionalNumber(canopy);
@@ -1224,7 +1261,8 @@ function NewSpeciesForm(props: { onCancel: () => void; onCreated: (s: Species) =
           disabled={!commonName.trim() || !numbersOk || action.busy}
           onClick={() =>
             void action.run(async () => {
-              const created = await api.upsertSpecies({
+              const saved = await api.upsertSpecies({
+                ...(old ? { id: old.id } : {}),
                 commonName: commonName.trim(),
                 category,
                 ...(latinName.trim() ? { latinName: latinName.trim() } : {}),
@@ -1232,11 +1270,11 @@ function NewSpeciesForm(props: { onCancel: () => void; onCreated: (s: Species) =
                 ...(heightM !== undefined ? { matureHeightM: heightM } : {}),
                 ...(yearsN !== undefined ? { yearsToMature: yearsN } : {}),
               });
-              props.onCreated(created);
+              await props.onSaved(saved);
             })
           }
         >
-          Add to library
+          {old ? 'Save' : 'Add to library'}
         </wa-button>
       </div>
     </>

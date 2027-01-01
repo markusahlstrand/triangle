@@ -269,6 +269,15 @@ describe('triangle scenario', () => {
     });
     const site = await markus.invoke<SitePayload>('garden/get-site', { siteId: w.siteId });
     expect(site.plants.find((x) => x.id === plant.id)?.species.common_name).toBe('Lavanda');
+    // A size filled in later reaches the plant already standing in the garden.
+    await markus.invoke('garden/upsert-species', {
+      id: lavender.id, commonName: 'Lavanda', category: 'shrub', matureCanopyM: 1.2, matureHeightM: 0.6,
+    });
+    const resized = await markus.invoke<SitePayload>('garden/get-site', { siteId: w.siteId });
+    expect(resized.plants.find((x) => x.id === plant.id)?.species).toMatchObject({ mature_canopy_m: 1.2, mature_height_m: 0.6 });
+    await expect(
+      vera.invoke('garden/upsert-species', { id: lavender.id, commonName: 'Lavanda', category: 'shrub' }),
+    ).rejects.toThrow(/permission denied/);
     await markus.invoke('garden/remove-plant', { plantId: plant.id });
     // The viewer reads the library but cannot add to it.
     await expect(
