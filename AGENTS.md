@@ -311,7 +311,7 @@ elevation; curves sampled to polylines. SKP is a deliberate no.
 via `runSolve` and return what moved; nothing moves silently.
 
 **The model is the source (concept §8).** `spec/model.ts` declares eight entities and
-24 operations. From it: `src/manifest.ts` (permissions, events, entity relations,
+25 operations. From it: `src/manifest.ts` (permissions, events, entity relations,
 paged lists), `operationInputs` (the host parses every invocation), `operationConcurrency`
 (`If-Match` on `update-point` / `update-feature`), the route table on both hosts,
 the MCP endpoint at `/api/mcp` (`whoami` opts out), `/api/openapi.json` and
@@ -380,9 +380,10 @@ saved) and `typo_search` (a zero too many or too few, two digits swapped).
 
 **Editing as JSON.** "{ } Edit JSON" (`/gardens/:id/json`) shows the survey in the export's shape,
 editable. `app/src/surveyImport.ts` diffs the edited text against the garden and plans it as
-ordinary operations (create/update point, add/delete measurement, set-measurement-verified) — a
+ordinary operations (create/update point, add/update/delete measurement, set-measurement-verified) — a
 preview first, then applied one operation at a time, each on the History. There is no bulk-write
-endpoint and no edit-measurement operation: a changed distance is delete + add. Points missing
+endpoint. A changed distance is `garden/update-measurement` (same row, same id, the verified mark
+dropped); changed ends are delete + add. Points missing
 from the file are kept; constraints, features and plants are read-only there.
 Locally it answers only if this machine has `ANTHROPIC_API_KEY`; otherwise it says no model is available.
 

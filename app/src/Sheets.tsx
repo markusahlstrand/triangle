@@ -82,6 +82,21 @@ export function RemoveButton(props: { what: string; onClick: () => void; disable
   );
 }
 
+/**
+ * A list row that opens its thing. The whole row is the button; a remove control sits beside
+ * it, not inside it, so neither swallows the other's tap.
+ */
+export function OpenRow(props: { onOpen: () => void; remove?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="row openable">
+      <button className="row-open" onClick={props.onOpen}>
+        {props.children}
+      </button>
+      {props.remove}
+    </div>
+  );
+}
+
 /** The value a text control holds — React hands us its host element. */
 export const valueOf = (e: Event): string => (e.target as HTMLInputElement).value;
 
@@ -401,7 +416,14 @@ export function MeasurementSheet(props: {
 }) {
   const action = useAction(props.onChanged);
   const m = props.site.measurements.find((x) => x.id === props.measurementId);
+  const tapedCm = m ? Math.round(m.distance_m * 1000) / 10 : 0;
+  const [cm, setCm] = useState(String(tapedCm));
   if (!m) return null;
+  const newCm = optionalNumber(cm);
+  const canSave = newCm !== undefined && Number.isFinite(newCm) && newCm > 0 && newCm !== tapedCm && !action.busy;
+  const saveDistance = () => {
+    if (canSave) void action.run(() => api.updateMeasurement({ measurementId: m.id, distanceCm: newCm }));
+  };
   const a = props.site.points.find((p) => p.id === m.point_a);
   const b = props.site.points.find((p) => p.id === m.point_b);
   const r = props.site.solve.measurementResidualsCm[m.id];
@@ -411,9 +433,29 @@ export function MeasurementSheet(props: {
     <Sheet title={`${a?.name ?? '?'} ↔ ${b?.name ?? '?'}`} onClose={props.onClose}>
       {action.error && <ErrorNote>{action.error}</ErrorNote>}
       <div className="distance-display">
-        {Math.round(m.distance_m * 100)}
+        {tapedCm}
         <span className="unit">cm</span>
       </div>
+      {!props.readOnly && (
+        <div className="inline-field">
+          <wa-input
+            label="Change distance (cm)"
+            size="large"
+            value={cm}
+            onInput={(e) => setCm(valueOf(e))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') saveDistance();
+            }}
+            inputmode="decimal"
+          />
+          <wa-button size="large" variant="brand" loading={action.busy} disabled={!canSave} onClick={saveDistance}>
+            Save
+          </wa-button>
+        </div>
+      )}
+      {!props.readOnly && m.verified_at && canSave && (
+        <div className="hint">Saving a new distance takes the verified mark off.</div>
+      )}
       {suspect && (
         <wa-callout variant="warning" size="small">
           {suspectsAreTied(props.site.solve.suspects) ? 'This may be the wrong one: ' : 'Probably wrong: '}
@@ -462,6 +504,7 @@ export function MeasurementSheet(props: {
           Delete measurement
         </wa-button>
       )}
+      <History entityType="measurement" entityId={m.id} />
     </Sheet>
   );
 }
@@ -473,6 +516,8 @@ export function PointDetailSheet(props: {
   onClose: () => void;
   onChanged: () => Promise<void>;
   onAddMeasurementFrom: (id: string) => void;
+  onOpenMeasurement: (id: string) => void;
+  onOpenPlant: (id: string) => void;
 }) {
   const p = props.site.points.find((x) => x.id === props.pointId);
   const action = useAction(props.onChanged);
@@ -483,6 +528,7 @@ export function PointDetailSheet(props: {
     (m) => m.point_a === p.id || m.point_b === p.id,
   );
   const residual = pointResidualCm(props.site, p.id);
+  const plants = props.site.plants.filter((pl) => pl.point_id === p.id);
 
   return (
     <Sheet title={p.name} onClose={props.onClose}>
@@ -501,24 +547,42 @@ export function PointDetailSheet(props: {
           const other = byId.get(m.point_a === p.id ? m.point_b : m.point_a);
           const r = props.site.solve.measurementResidualsCm[m.id];
           return (
-            <div className="row" key={m.id}>
-              <span className={`residual ${r === undefined ? 'none' : r <= 2 ? 'good' : r <= 5 ? 'warn' : 'bad'}`} />
-              <span>→ {other?.name}</span>
-              <span className="right">
-                <MeasuredCm distanceM={m.distance_m} residualCm={r} verified={m.verified_at !== null} />
-                {!props.readOnly && (
+            <OpenRow
+              key={m.id}
+              onOpen={() => props.onOpenMeasurement(m.id)}
+              remove={
+                !props.readOnly && (
                   <RemoveButton
                     what={`tape pull to ${other?.name ?? 'point'}`}
                     disabled={action.busy}
                     onClick={() => void action.run(() => api.deleteMeasurement({ measurementId: m.id }))}
                   />
-                )}
+                )
+              }
+            >
+              <span className={`residual ${r === undefined ? 'none' : r <= 2 ? 'good' : r <= 5 ? 'warn' : 'bad'}`} />
+              <span>→ {other?.name}</span>
+              <span className="right">
+                <MeasuredCm distanceM={m.distance_m} residualCm={r} verified={m.verified_at !== null} />
               </span>
-            </div>
+            </OpenRow>
           );
         })}
         {measurements.length === 0 && <div className="hint">No tape pulls yet.</div>}
       </div>
+      {plants.length > 0 && (
+        <div>
+          <div className="section-label" style={{ marginBottom: 6 }}>
+            Planted here
+          </div>
+          {plants.map((pl) => (
+            <OpenRow key={pl.id} onOpen={() => props.onOpenPlant(pl.id)}>
+              <span>{pl.label ?? pl.species.common_name}</span>
+              <span className="right">⌀{pl.species.mature_canopy_m ?? '?'} m</span>
+            </OpenRow>
+          ))}
+        </div>
+      )}
       {!props.readOnly && (
         <>
           <wa-button size="large" appearance="outlined" onClick={() => props.onAddMeasurementFrom(p.id)}>
@@ -681,6 +745,53 @@ export function ConstraintSheet(props: {
           </div>
         </>
       )}
+    </Sheet>
+  );
+}
+
+/** One constraint, opened from its row: how well it holds, its points, and taking it off. */
+export function ConstraintDetailSheet(props: {
+  site: SitePayload;
+  constraintId: string;
+  readOnly: boolean;
+  onClose: () => void;
+  onChanged: () => Promise<void>;
+  onOpenPoint: (id: string) => void;
+}) {
+  const action = useAction(props.onChanged);
+  const c = props.site.constraints.find((x) => x.id === props.constraintId);
+  if (!c) return null;
+  const r = props.site.solve.constraintResidualsCm[c.id];
+  return (
+    <Sheet title={constraintLabel(c, props.site)} onClose={props.onClose}>
+      {action.error && <ErrorNote>{action.error}</ErrorNote>}
+      <div className="meta">
+        <span className={`residual ${r === undefined ? 'none' : r <= 2 ? 'good' : r <= 5 ? 'warn' : 'bad'}`} />{' '}
+        {r === undefined ? 'no residual yet — its points are not all placed' : `the tape is ${r.toFixed(1)} cm off this assumption`}
+      </div>
+      <div>
+        <div className="section-label" style={{ marginBottom: 6 }}>
+          Points
+        </div>
+        {[...new Set(c.points)].map((id) => (
+          <OpenRow key={id} onOpen={() => props.onOpenPoint(id)}>
+            <span>{props.site.points.find((p) => p.id === id)?.name ?? '?'}</span>
+          </OpenRow>
+        ))}
+      </div>
+      {!props.readOnly && (
+        <wa-button
+          variant="danger"
+          appearance="outlined"
+          disabled={action.busy}
+          onClick={async () => {
+            if (await action.run(() => api.deleteConstraint({ constraintId: c.id }))) props.onClose();
+          }}
+        >
+          Delete constraint
+        </wa-button>
+      )}
+      <History entityType="constraint" entityId={c.id} />
     </Sheet>
   );
 }
@@ -957,6 +1068,67 @@ export function PlantSheet(props: {
   );
 }
 
+/** One plant, opened from its row, its canopy on the map, or the point it stands at. */
+export function PlantDetailSheet(props: {
+  site: SitePayload;
+  plantId: string;
+  readOnly: boolean;
+  onClose: () => void;
+  onChanged: () => Promise<void>;
+  onOpenPoint: (id: string) => void;
+}) {
+  const action = useAction(props.onChanged);
+  const pl = props.site.plants.find((x) => x.id === props.plantId);
+  if (!pl) return null;
+  const s = pl.species;
+  const point = props.site.points.find((p) => p.id === pl.point_id);
+  return (
+    <Sheet title={pl.label ?? s.common_name} onClose={props.onClose}>
+      {action.error && <ErrorNote>{action.error}</ErrorNote>}
+      <div className="meta">
+        {s.common_name}
+        {s.latin_name && (
+          <>
+            {' · '}
+            <em>{s.latin_name}</em>
+          </>
+        )}
+        {` · ${s.category}`}
+      </div>
+      <div className="hint">
+        Mature: ⌀{s.mature_canopy_m ?? '?'} m canopy, {s.mature_height_m ?? '?'} m tall
+        {s.years_to_mature ? ` in ~${s.years_to_mature} years` : ''}.
+        {pl.planted_on ? ` Planted ${pl.planted_on}.` : ''}
+      </div>
+      {pl.note && <div className="meta">{pl.note}</div>}
+      {point && (
+        <div>
+          <div className="section-label" style={{ marginBottom: 6 }}>
+            Stands at
+          </div>
+          <OpenRow onOpen={() => props.onOpenPoint(point.id)}>
+            <span>{point.name}</span>
+            <span className="right">{elevLabel(point)}</span>
+          </OpenRow>
+        </div>
+      )}
+      {!props.readOnly && (
+        <wa-button
+          variant="danger"
+          appearance="outlined"
+          disabled={action.busy}
+          onClick={async () => {
+            if (await action.run(() => api.removePlant({ plantId: pl.id }))) props.onClose();
+          }}
+        >
+          Remove plant
+        </wa-button>
+      )}
+      <History entityType="plant" entityId={pl.id} />
+    </Sheet>
+  );
+}
+
 // ── A new species for the library (`garden/upsert-species`) ──────────────────
 
 const SPECIES_KINDS: { value: Species['category']; label: string }[] = [
@@ -1138,7 +1310,7 @@ const HISTORY_COLUMNS: Column<HistoryEntry>[] = [
  * Why did the pool move 12 cm last Tuesday: the entity's own events, newest first. A
  * viewer may read it too (`garden:read`); a 403 shows as the table's wall, not an empty list.
  */
-export function History(props: { entityType: 'point' | 'feature' | 'site'; entityId: string }) {
+export function History(props: { entityType: 'point' | 'measurement' | 'constraint' | 'feature' | 'plant' | 'site'; entityId: string }) {
   const source = useMemo<TableSource<HistoryEntry>>(
     () => ({
       read: ({ limit }) =>

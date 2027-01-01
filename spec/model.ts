@@ -405,6 +405,25 @@ export const gardenOperations = defineOperations(gardenEntities, GARDEN_PERMISSI
     },
   },
 
+  'garden/update-measurement': {
+    summary: 'Correct the distance of a tape pull, in centimeters; a changed pull is no longer verified',
+    permission: 'garden:manage',
+    input: z.object({ measurementId: z.string().min(1), distanceCm: z.number().positive().finite() }),
+    output: z.object({
+      measurementId: z.string(),
+      measurement: gardenEntities.measurement.fields,
+      solve: solveReport,
+    }),
+    http: { method: 'PUT', path: '/measurements/{measurementId}/distance' },
+    emits: {
+      entity: 'measurement',
+      entityIdFrom: 'measurementId',
+      type: 'garden.measurement-updated',
+      schemaVersion: 1,
+      piiClass: 'none',
+    },
+  },
+
   'garden/set-measurement-verified': {
     summary: 'Mark a tape pull as verified (re-measured and confirmed), or take the mark off',
     permission: 'garden:manage',

@@ -3,14 +3,15 @@ import { api, type SitePayload } from './api';
 // ============================================================================
 // Editing the survey as JSON: the same shape `⇩ JSON` downloads, read back and turned into
 // the operations it stands for — never written behind the model's back. Every change is one
-// declared operation (create-point, update-point, add/delete-measurement, set-measurement-
+// declared operation (create/update-point, add/update/delete-measurement, set-measurement-
 // verified), so it is permission-checked, on the History, and re-solved like a tap would be.
 //
 // What it changes, keyed by `id` (a row without an id is new):
 //   points        — new name → created; name or elevation changed → updated.
 //                   A point missing from the file is KEPT (deleting points is the map's job).
 //   measurements  — missing from the file → deleted; new → added (ends by id or by name);
-//                   distanceCm or its ends changed → replaced (delete + add, verification kept);
+//                   distanceCm changed → updated in place; its ends changed → replaced (delete +
+//                   add). Either way it is verified afterwards only if the file says so;
 //                   verifiedAt set or cleared → verified / unverified.
 // Constraints, features, plants and the solver's output are read-only here.
 // ============================================================================
@@ -158,14 +159,19 @@ export function planImport(site: SitePayload, text: string): ImportPlan {
     const sameEnds = (old.point_a === a && old.point_b === b) || (old.point_a === b && old.point_b === a);
     const oldCm = Math.round(old.distance_m * 1000) / 10;
     if (!sameEnds || !near(oldCm, cm)) {
-      // A pull has no edit operation: the change is the old one deleted and the new one added,
-      // as one step, so the preview reads as the change it is.
+      // A new distance is an edit. New ends make it another pull: the old one deleted and the
+      // new one added, as one step, so the preview reads as the change it is.
       steps.push({
         kind: 'change',
         label: sameEnds
           ? `Change ${nameA} ↔ ${nameB}: ${oldCm} → ${cm} cm${verified ? ' ✓' : ''}`
           : `Change ${nameOf(old.point_a)} ↔ ${nameOf(old.point_b)} ${oldCm} cm → ${nameA} ↔ ${nameB} ${cm} cm${verified ? ' ✓' : ''}`,
         run: async (ids) => {
+          if (sameEnds) {
+            await api.updateMeasurement({ measurementId: old.id, distanceCm: cm });
+            if (verified) await api.setMeasurementVerified({ measurementId: old.id, verified: true });
+            return;
+          }
           await api.deleteMeasurement({ measurementId: old.id });
           await addPull(ids);
         },

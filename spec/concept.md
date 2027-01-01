@@ -208,6 +208,7 @@ drift. Paths are under `/api`.
 | `garden/delete-point` | `DELETE /points/{pointId}` | manage | deleted id + solve report; **409** if a feature or plant uses it |
 | `garden/choose-side` | `POST /points/{pointId}/side` | manage | point + solve report |
 | `garden/add-measurement` | `POST /sites/{siteId}/measurements` | manage | measurement + solve report |
+| `garden/update-measurement` | `PUT /measurements/{measurementId}/distance` | manage | measurement + solve report; a changed distance drops the verified mark |
 | `garden/delete-measurement` | `DELETE /measurements/{measurementId}` | manage | deleted id + solve report |
 | `garden/preview-constraint` | `POST /sites/{siteId}/constraints/preview` | read | a solve report — writes nothing |
 | `garden/add-constraint` | `POST /sites/{siteId}/constraints` | manage | constraint + solve report |
