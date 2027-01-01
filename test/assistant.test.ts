@@ -44,6 +44,10 @@ const fakeModels: ModelHost = {
   transcribe: async () => {
     throw new Error('the survey assistant does not transcribe');
   },
+  // Nor does it ask the model for decisions.
+  decide: async () => {
+    throw new Error('the assistant makes no decisions');
+  },
 };
 
 const ask = (who: string | undefined, body: unknown) =>

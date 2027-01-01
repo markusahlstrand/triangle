@@ -223,6 +223,28 @@ describe('triangle scenario', () => {
     );
   });
 
+  it('7b. the owner adds a new kind of plant to the library and plants it; the viewer may not', async () => {
+    const lavender = await markus.invoke<{ id: string; common_name: string; category: string; mature_canopy_m: number | null }>(
+      'garden/upsert-species',
+      { commonName: 'Lavanda', latinName: 'Lavandula angustifolia', category: 'shrub', matureCanopyM: 0.8 },
+    );
+    expect(lavender).toMatchObject({ common_name: 'Lavanda', category: 'shrub', mature_canopy_m: 0.8 });
+    const library = await markus.invoke<{ entries: { id: string }[] }>('garden/list-species', { limit: 200 });
+    expect(library.entries.map((x) => x.id)).toContain(lavender.id);
+    const plant = await markus.invoke<{ id: string }>('garden/add-plant', {
+      siteId: w.siteId,
+      pointId: w.points.houseSW!,
+      speciesId: lavender.id,
+    });
+    const site = await markus.invoke<SitePayload>('garden/get-site', { siteId: w.siteId });
+    expect(site.plants.find((x) => x.id === plant.id)?.species.common_name).toBe('Lavanda');
+    await markus.invoke('garden/remove-plant', { plantId: plant.id });
+    // The viewer reads the library but cannot add to it.
+    await expect(
+      vera.invoke('garden/upsert-species', { commonName: 'Sneaky fern', category: 'perennial' }),
+    ).rejects.toThrow(/permission denied/);
+  });
+
   it('8. the neighbour gets nothing: wrong pair fails, right pair holds no tuples', async () => {
     // Claiming Casa Markus's scope under his OWN tenant fails the pair check…
     await expect(host.getScope(w.nils, w.t2, w.s1)).rejects.toThrow(/unknown scope/);

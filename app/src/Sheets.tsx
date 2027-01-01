@@ -877,14 +877,35 @@ export function PlantSheet(props: {
   onSaved: () => Promise<void>;
 }) {
   const [picked, setPicked] = useState<Species | null>(null);
+  const [adding, setAdding] = useState(false);
   const [pointId, setPointId] = useState<string | null>(null);
   const [label, setLabel] = useState('');
   const action = useAction(props.onSaved);
 
+  const title = picked ? `Place ${picked.common_name}` : adding ? 'New species' : 'Plant library';
   return (
-    <Sheet title={picked ? `Place ${picked.common_name}` : 'Plant library'} onClose={props.onClose}>
+    <Sheet title={title} onClose={props.onClose}>
       {action.error && <ErrorNote>{action.error}</ErrorNote>}
-      {!picked && <SpeciesTable onPick={setPicked} />}
+      {!picked && !adding && (
+        <>
+          <SpeciesTable onPick={setPicked} />
+          <div className="actions">
+            <wa-button size="large" appearance="outlined" onClick={() => setAdding(true)}>
+              + New species
+            </wa-button>
+          </div>
+        </>
+      )}
+      {!picked && adding && (
+        <NewSpeciesForm
+          onCancel={() => setAdding(false)}
+          onCreated={(s) => {
+            // Straight on to placing it: the library is re-read when the sheet next shows it.
+            setAdding(false);
+            setPicked(s);
+          }}
+        />
+      )}
       {picked && (
         <>
           <div className="hint">
@@ -930,6 +951,117 @@ export function PlantSheet(props: {
         </>
       )}
     </Sheet>
+  );
+}
+
+// ── A new species for the library (`garden/upsert-species`) ──────────────────
+
+const SPECIES_KINDS: { value: Species['category']; label: string }[] = [
+  { value: 'tree', label: 'Tree' },
+  { value: 'shrub', label: 'Shrub' },
+  { value: 'hedge', label: 'Hedge' },
+  { value: 'perennial', label: 'Perennial' },
+  { value: 'climber', label: 'Climber' },
+];
+
+/** `''` → absent; `'2,5'` and `'2.5'` → 2.5; anything else → NaN, which the form refuses. */
+const optionalNumber = (text: string): number | undefined => {
+  const t = text.trim().replace(',', '.');
+  return t === '' ? undefined : Number(t);
+};
+const positiveOrAbsent = (n: number | undefined) => n === undefined || (Number.isFinite(n) && n > 0);
+
+function NewSpeciesForm(props: { onCancel: () => void; onCreated: (s: Species) => void }) {
+  const [commonName, setCommonName] = useState('');
+  const [latinName, setLatinName] = useState('');
+  const [category, setCategory] = useState<Species['category']>('shrub');
+  const [canopy, setCanopy] = useState('');
+  const [height, setHeight] = useState('');
+  const [years, setYears] = useState('');
+  const action = useAction(async () => {});
+
+  const canopyM = optionalNumber(canopy);
+  const heightM = optionalNumber(height);
+  const yearsN = optionalNumber(years);
+  const numbersOk = positiveOrAbsent(canopyM) && positiveOrAbsent(heightM) && positiveOrAbsent(yearsN);
+
+  return (
+    <>
+      {action.error && <ErrorNote>{action.error}</ErrorNote>}
+      <wa-input
+        label="Common name"
+        size="large"
+        value={commonName}
+        onInput={(e) => setCommonName(valueOf(e))}
+        placeholder="Lavender"
+        autofocus
+      />
+      <wa-input
+        label="Latin name (optional)"
+        size="large"
+        value={latinName}
+        onInput={(e) => setLatinName(valueOf(e))}
+        placeholder="Lavandula angustifolia"
+      />
+      <wa-select label="Kind" size="large" value={category} onChange={(e) => setCategory(valueOf(e) as Species['category'])}>
+        {SPECIES_KINDS.map((k) => (
+          <wa-option key={k.value} value={k.value}>
+            {k.label}
+          </wa-option>
+        ))}
+      </wa-select>
+      <wa-input
+        label="Mature canopy ⌀ (m, optional)"
+        size="large"
+        value={canopy}
+        onInput={(e) => setCanopy(valueOf(e))}
+        placeholder="1.0"
+        inputmode="decimal"
+      />
+      <wa-input
+        label="Mature height (m, optional)"
+        size="large"
+        value={height}
+        onInput={(e) => setHeight(valueOf(e))}
+        placeholder="0.8"
+        inputmode="decimal"
+      />
+      <wa-input
+        label="Years to mature (optional)"
+        size="large"
+        value={years}
+        onInput={(e) => setYears(valueOf(e))}
+        placeholder="3"
+        inputmode="decimal"
+      />
+      {!numbersOk && <div className="hint">Sizes and years are positive numbers, or left empty.</div>}
+      <div className="actions">
+        <wa-button size="large" appearance="outlined" onClick={props.onCancel}>
+          Back
+        </wa-button>
+        <wa-button
+          size="large"
+          variant="brand"
+          loading={action.busy}
+          disabled={!commonName.trim() || !numbersOk || action.busy}
+          onClick={() =>
+            void action.run(async () => {
+              const created = await api.upsertSpecies({
+                commonName: commonName.trim(),
+                category,
+                ...(latinName.trim() ? { latinName: latinName.trim() } : {}),
+                ...(canopyM !== undefined ? { matureCanopyM: canopyM } : {}),
+                ...(heightM !== undefined ? { matureHeightM: heightM } : {}),
+                ...(yearsN !== undefined ? { yearsToMature: yearsN } : {}),
+              });
+              props.onCreated(created);
+            })
+          }
+        >
+          Add to library
+        </wa-button>
+      </div>
+    </>
   );
 }
 
