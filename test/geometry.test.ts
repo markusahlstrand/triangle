@@ -288,3 +288,93 @@ describe('global start', () => {
     expect(Math.max(...r.measurementResiduals.values())).toBeLessThan(0.01);
   });
 });
+
+describe('adding a point to a real survey', () => {
+  // A surveyed garden whose tape disagrees by a few cm, so it is solved from a global start. The
+  // palm hangs on two distances: it can say nothing about where anything else is. It once turned
+  // the whole garden over and took the misfit from 1 cm to 12.
+  const sides: [string, 1 | -1 | null][] = [
+    ['terraceSW', null], ['poolWest', null], ['poolNW', -1], ['poolNE', -1], ['pillarSE', -1], ['poolSW', -1],
+    ['mainSW', 1], ['mainSE', -1], ['kitchenSW', -1], ['kitchenSE', 1], ['pillarNE', 1], ['terraceNW', -1], ['poolSE', -1],
+  ];
+  const pull = (a: string, b: string, cm: number, verified = false): SolveMeasurement => ({ id: `${a}-${b}-${cm}`, a, b, d: cm / 100, verified });
+  const tape = [
+    pull('poolWest', 'terraceSW', 961), pull('poolNE', 'poolNW', 491), pull('poolWest', 'poolNW', 231, true),
+    pull('poolNW', 'pillarSE', 287), pull('pillarSE', 'terraceSW', 713), pull('poolSW', 'terraceSW', 1343),
+    pull('poolSW', 'poolWest', 938), pull('poolNW', 'mainSW', 428), pull('poolNW', 'mainSE', 674),
+    pull('mainSE', 'mainSW', 600, true), pull('pillarSE', 'mainSE', 915), pull('kitchenSE', 'kitchenSW', 314, true),
+    pull('kitchenSE', 'mainSW', 98, true), pull('kitchenSW', 'poolNW', 645, true), pull('poolNW', 'mainSW', 429),
+    pull('poolNE', 'mainSE', 423), pull('poolNE', 'mainSW', 702), pull('kitchenSW', 'pillarNE', 443, true),
+    pull('pillarNE', 'kitchenSE', 404, true), pull('pillarNE', 'poolWest', 382, true), pull('pillarNE', 'poolNW', 287),
+    pull('pillarNE', 'pillarSE', 34, true), pull('poolNW', 'terraceNW', 781), pull('terraceNW', 'pillarNE', 541),
+    pull('terraceSW', 'kitchenSW', 811, true), pull('poolWest', 'mainSW', 653, true),
+    pull('poolSE', 'poolNE', 1169), pull('poolSE', 'poolNW', 1267),
+  ];
+  const assumed: SolveConstraint[] = [
+    { id: 'square', kind: 'right-angle', points: ['poolNW', 'poolNE', 'poolWest'] },
+    { id: 'wall', kind: 'colinear', points: ['kitchenSW', 'mainSW', 'kitchenSE', 'mainSE'] },
+  ];
+  const palmTape = [pull('palm', 'poolWest', 908), pull('palm', 'poolSW', 403)];
+  const garden = (stored?: Map<string, XY>) => sides.map(([id, side]) => P(id, { side, ...stored?.get(id) }));
+  /** The map as stored before the palm, the house lying the given way round. The pool's SW corner
+   *  hangs on the baseline alone, on the side chosen for it, whichever way the house lies. */
+  const storedMap = (north: 1 | -1) => {
+    const any = solveGarden(garden(), tape, assumed).coords;
+    const turn = Math.sign(any.get('mainSE')!.y) === north ? 1 : -1;
+    const guess = new Map([...any].map(([id, c]) => [id, { x: c.x, y: id === 'poolSW' ? c.y : turn * c.y }]));
+    return solveGarden(garden(guess), tape, assumed);
+  };
+
+  it.each([1, -1] as const)('moves nothing else, whichever way round the map lies (%i)', (north) => {
+    const before = storedMap(north);
+    expect(Math.sign(before.coords.get('mainSE')!.y)).toBe(north);
+    expect(before.rms).toBeLessThan(0.015);
+    for (const side of [1, -1, null] as const) {
+      const after = solveGarden([...garden(before.coords), P('palm', { side })], [...tape, ...palmTape], assumed);
+      for (const [id, c] of before.coords) {
+        expect(Math.hypot(after.coords.get(id)!.x - c.x, after.coords.get(id)!.y - c.y), id).toBeLessThan(0.001);
+      }
+      expect(after.coords.has('palm')).toBe(side !== null);
+    }
+  });
+
+  it('turns a map back that lies against the sides chosen from the baseline', () => {
+    // The palms tie into the pool corner here: a second cluster, meeting the house only in the
+    // baseline. Both were stored upside down, which the chosen sides of the corner and palm deny.
+    const right = storedMap(1);
+    const all = [...tape, ...palmTape, pull('palm', 'terraceSW', 978), pull('palmW', 'palm', 592), pull('palmW', 'terraceSW', 662)];
+    const withPalms = (stored: Map<string, XY>) =>
+      solveGarden([...garden(stored), P('palm', { side: -1, ...stored.get('palm') }), P('palmW', { side: -1, ...stored.get('palmW') })], all, assumed);
+    const good = withPalms(right.coords);
+    const upsideDown = new Map([...good.coords].map(([id, c]) => [id, { x: c.x, y: -c.y }]));
+    const healed = withPalms(upsideDown);
+    expect(good.rms).toBeLessThan(0.03);
+    for (const [id, c] of good.coords) {
+      expect(Math.hypot(healed.coords.get(id)!.x - c.x, healed.coords.get(id)!.y - c.y), id).toBeLessThan(0.001);
+    }
+    expect(healed.coords.get('mainSE')!.y).toBeGreaterThan(0);
+    expect(healed.coords.get('poolSW')!.y).toBeLessThan(0);
+  });
+
+  it('suggests a reading near the taped one, not one from the far side of the mirror', () => {
+    // Two palms more, and a palm triangle that does not close (by some 25 cm).
+    const before = storedMap(1);
+    const pts = [...garden(before.coords), P('palm', { side: -1 }), P('palmW', { side: -1 })];
+    const all = [...tape, ...palmTape, pull('palmW', 'palm', 592), pull('palm', 'terraceSW', 978), pull('terraceSW', 'palmW', 662)];
+    const suspects = findSuspects(pts, all, assumed);
+    expect(suspects.length).toBeGreaterThan(0);
+    for (const s of suspects) expect(s.offBy, s.id).toBeLessThan(0.6);
+  });
+
+  it('keeps every two-distance point on its chosen side', () => {
+    const { coords } = storedMap(1);
+    const side = (a: string, b: string, p: string) => sideOf(coords.get(a)!, coords.get(b)!, coords.get(p)!);
+    expect(side('terraceSW', 'poolWest', 'poolSW')).toBe(-1);
+    expect(side('poolNW', 'pillarNE', 'terraceNW')).toBe(-1);
+    expect(side('poolNW', 'poolNE', 'poolSE')).toBe(-1);
+    // Which makes the pool a pool: the side nobody taped comes out as long as the one opposite.
+    expect(dist(coords.get('poolSW')!, coords.get('poolSE')!)).toBeCloseTo(4.91, 0);
+  });
+});
+
+const dist = (p: XY, q: XY) => Math.hypot(p.x - q.x, p.y - q.y);

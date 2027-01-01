@@ -59,7 +59,8 @@ type SheetState =
   | { kind: 'mirror'; choice: MirrorChoice }
   | { kind: 'constraint' }
   | { kind: 'feature'; feature: Feature | null }
-  | { kind: 'plant' };
+  // `adding`: the library's "New species" form, `/plants/new?species=new`.
+  | { kind: 'plant'; adding?: boolean };
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -426,13 +427,16 @@ function SiteView(props: {
         break;
       case 'plant':
         path = `${base}/plants/new`;
+        if (s.adding) q.set('species', 'new');
         break;
       case 'constraint':
         path = `${base}/constraints/new`;
         break;
     }
     const qs = q.toString();
-    navigate(path + (qs ? `?${qs}` : ''), { sheet: true, replace: sheet.kind !== 'none' && sheet.kind !== 'mirror' });
+    // Opening the New species form pushes, so browser Back returns to the library.
+    const stacks = s.kind === 'plant' && s.adding === true;
+    navigate(path + (qs ? `?${qs}` : ''), { sheet: true, replace: !stacks && sheet.kind !== 'none' && sheet.kind !== 'mirror' });
   };
   const [overlays, setOverlays] = useState<Overlays>({ tape: false, elevations: true, canopies: true });
   const [selected, setSelected] = useState<string | null>(null);
@@ -749,7 +753,15 @@ function SiteView(props: {
       {sheet.kind === 'feature' && (
         <FeatureSheet key={sheet.feature?.id ?? 'new'} site={site} existing={sheet.feature} readOnly={readOnly} onClose={close} onSaved={props.refresh} />
       )}
-      {sheet.kind === 'plant' && <PlantSheet site={site} onClose={close} onSaved={props.refresh} />}
+      {sheet.kind === 'plant' && (
+        <PlantSheet
+          site={site}
+          adding={sheet.adding === true}
+          onAdding={(adding) => setSheet({ kind: 'plant', adding })}
+          onClose={close}
+          onSaved={props.refresh}
+        />
+      )}
     </>
   );
 }
@@ -768,7 +780,7 @@ function sheetOf(col: string | undefined, item: string | undefined, query: URLSe
     const f = site.features.find((x) => x.id === item);
     return f ? { kind: 'feature', feature: f } : { kind: 'none' };
   }
-  if (col === 'plants' && item === 'new') return { kind: 'plant' };
+  if (col === 'plants' && item === 'new') return { kind: 'plant', adding: query.get('species') === 'new' };
   if (col === 'constraints' && item === 'new') return { kind: 'constraint' };
   return { kind: 'none' };
 }
