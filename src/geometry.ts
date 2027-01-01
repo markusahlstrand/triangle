@@ -125,6 +125,14 @@ export function sideOf(a: XY, b: XY, p: XY): -1 | 1 {
   return cross(a, b, p) >= 0 ? 1 : -1;
 }
 
+/** P reflected in the line a→b — the other point at the same two distances. */
+function mirrored(a: XY, b: XY, p: XY): XY {
+  const ux = b.x - a.x;
+  const uy = b.y - a.y;
+  const t = ((p.x - a.x) * ux + (p.y - a.y) * uy) / Math.max(ux * ux + uy * uy, EPS);
+  return { x: 2 * (a.x + t * ux) - p.x, y: 2 * (a.y + t * uy) - p.y };
+}
+
 interface DistanceTo {
   anchor: string;
   d: number;
@@ -152,13 +160,46 @@ export function solveGarden(
   const allPlaced = incremental.placed.length + incremental.needsSide.length === placeable(points, measurements);
   if (allPlaced && worst <= GLOBAL_FALLBACK_M) return incremental;
   let best = incremental;
-  for (const seeds of globalSeeds(points, measurements)) {
-    const r = solveFrom(points, measurements, constraints, seeds);
-    if (r.placed.length > best.placed.length || (r.placed.length === best.placed.length && fitOf(r) < fitOf(best) - 1e-9)) {
+  const consider = (r: SolveResult) => {
+    if (r.placed.length > best.placed.length || (r.placed.length === best.placed.length && fitOf(r) < fitOf(best) - FIT_TIE_M2)) {
       best = r;
     }
+  };
+  // A point hanging on two distances says nothing about where the others are, but it does shift
+  // the global guess for all of them, enough to walk the whole survey into a worse fit or its
+  // mirror image. So solve without such points first and hang them on the answer. Considered
+  // before the full-network guesses, which must fit genuinely better to replace it.
+  const core = coreOf(points, measurements, constraints);
+  if (core.length < points.length && core.length >= 3) {
+    consider(solveFrom(points, measurements, constraints, solveGarden(core, measurements, constraints).coords));
   }
+  for (const seeds of globalSeeds(points, measurements)) consider(solveFrom(points, measurements, constraints, seeds));
   return best;
+}
+
+/** Fits closer than this (m², summed) are the same fit — typically a survey and its mirror image. */
+const FIT_TIE_M2 = 1e-6;
+
+/**
+ * The points that hold each other in place: what is left after repeatedly taking away every
+ * point with at most two taped neighbours. The frame (the first two points), locked points and
+ * points in a constraint always stay.
+ */
+function coreOf(points: SolvePoint[], measurements: SolveMeasurement[], constraints: SolveConstraint[]): SolvePoint[] {
+  const keep = new Set([...points.slice(0, 2).map((p) => p.id), ...constraints.flatMap((c) => c.points as string[])]);
+  let core = points;
+  for (;;) {
+    const ids = new Set(core.map((p) => p.id));
+    const nbrs = new Map(core.map((p) => [p.id, new Set<string>()]));
+    for (const m of measurements) {
+      if (!ids.has(m.a) || !ids.has(m.b) || m.a === m.b || !(m.d > 0)) continue;
+      nbrs.get(m.a)!.add(m.b);
+      nbrs.get(m.b)!.add(m.a);
+    }
+    const next = core.filter((p) => p.locked || keep.has(p.id) || nbrs.get(p.id)!.size > 2);
+    if (next.length === core.length) return core;
+    core = next;
+  }
 }
 
 /** Below this worst residual the incremental placement is trusted as it stands. */
@@ -315,10 +356,7 @@ function solveFrom(
       const B = coords.get(b!.anchor);
       const P = coords.get(p.id)!;
       if (!A || !B || sideOf(A, B, P) === p.side) continue;
-      const ux = B.x - A.x;
-      const uy = B.y - A.y;
-      const t = ((P.x - A.x) * ux + (P.y - A.y) * uy) / Math.max(ux * ux + uy * uy, EPS);
-      coords.set(p.id, { x: 2 * (A.x + t * ux) - P.x, y: 2 * (A.y + t * uy) - P.y });
+      coords.set(p.id, mirrored(A, B, P));
     }
   }
 
@@ -446,7 +484,26 @@ function solveFrom(
     consResidual.set(c.id, () => Math.max(...all.map((f) => Math.abs(f())), 0));
   }
 
-  if (vars.length > 0 && residualFns.length > 0) gaussNewton(vars, coords, residualFns);
+  if (vars.length > 0 && residualFns.length > 0) {
+    gaussNewton(vars, coords, residualFns);
+    // From a rough start the adjustment can carry a two-distance point across the line between
+    // its anchors. The mirror fits the tape equally well, so only the chosen side tells: put the
+    // point back on it, in creation order (an anchor may be such a point itself), and adjust again.
+    let crossed = false;
+    for (const p of points) {
+      if (p.locked || p.side === null || !coords.has(p.id) || p === origin || p === baseline) continue;
+      const ns = neighboursOf(p.id);
+      if (ns.length !== 2) continue;
+      const [a, b] = ns.sort((m, n) => order.get(m.anchor)! - order.get(n.anchor)!);
+      const A = coords.get(a!.anchor);
+      const B = coords.get(b!.anchor);
+      const P = coords.get(p.id)!;
+      if (!A || !B || sideOf(A, B, P) === p.side) continue;
+      coords.set(p.id, mirrored(A, B, P));
+      crossed = true;
+    }
+    if (crossed) gaussNewton(vars, coords, residualFns);
+  }
 
   // The points that waited on a global start: their two candidates, from where the adjusted
   // anchors finally are.

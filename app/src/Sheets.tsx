@@ -873,15 +873,18 @@ export function FeatureSheet(props: {
 
 export function PlantSheet(props: {
   site: SitePayload;
+  /** The New species form is open — route state (`?species=new`), not a copy here. */
+  adding: boolean;
+  onAdding: (adding: boolean) => void;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
   const [picked, setPicked] = useState<Species | null>(null);
-  const [adding, setAdding] = useState(false);
   const [pointId, setPointId] = useState<string | null>(null);
   const [label, setLabel] = useState('');
   const action = useAction(props.onSaved);
 
+  const adding = props.adding;
   const title = picked ? `Place ${picked.common_name}` : adding ? 'New species' : 'Plant library';
   return (
     <Sheet title={title} onClose={props.onClose}>
@@ -890,7 +893,7 @@ export function PlantSheet(props: {
         <>
           <SpeciesTable onPick={setPicked} />
           <div className="actions">
-            <wa-button size="large" appearance="outlined" onClick={() => setAdding(true)}>
+            <wa-button size="large" appearance="outlined" onClick={() => props.onAdding(true)}>
               + New species
             </wa-button>
           </div>
@@ -898,11 +901,11 @@ export function PlantSheet(props: {
       )}
       {!picked && adding && (
         <NewSpeciesForm
-          onCancel={() => setAdding(false)}
+          onCancel={() => props.onAdding(false)}
           onCreated={(s) => {
             // Straight on to placing it: the library is re-read when the sheet next shows it.
-            setAdding(false);
             setPicked(s);
+            props.onAdding(false);
           }}
         />
       )}
@@ -994,6 +997,7 @@ function NewSpeciesForm(props: { onCancel: () => void; onCreated: (s: Species) =
         value={commonName}
         onInput={(e) => setCommonName(valueOf(e))}
         placeholder="Lavender"
+        required
         autofocus
       />
       <wa-input
@@ -1036,7 +1040,8 @@ function NewSpeciesForm(props: { onCancel: () => void; onCreated: (s: Species) =
       />
       {!numbersOk && <div className="hint">Sizes and years are positive numbers, or left empty.</div>}
       <div className="actions">
-        <wa-button size="large" appearance="outlined" onClick={props.onCancel}>
+        {/* Not while saving: a late answer would otherwise replace a species picked meanwhile. */}
+        <wa-button size="large" appearance="outlined" disabled={action.busy} onClick={props.onCancel}>
           Back
         </wa-button>
         <wa-button
