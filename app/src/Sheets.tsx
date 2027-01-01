@@ -86,10 +86,10 @@ export function RemoveButton(props: { what: string; onClick: () => void; disable
  * A list row that opens its thing. The whole row is the button; a remove control sits beside
  * it, not inside it, so neither swallows the other's tap.
  */
-export function OpenRow(props: { onOpen: () => void; remove?: ReactNode; children: ReactNode }) {
+export function OpenRow(props: { onOpen: () => void; disabled?: boolean; remove?: ReactNode; children: ReactNode }) {
   return (
     <div className="row openable">
-      <button className="row-open" onClick={props.onOpen}>
+      <button className="row-open" disabled={props.disabled} onClick={props.onOpen}>
         {props.children}
       </button>
       {props.remove}
@@ -416,7 +416,8 @@ export function MeasurementSheet(props: {
 }) {
   const action = useAction(props.onChanged);
   const m = props.site.measurements.find((x) => x.id === props.measurementId);
-  const tapedCm = m ? Math.round(m.distance_m * 1000) / 10 : 0;
+  // As stored, minus float noise: rounded further, an unchanged distance would read as an edit.
+  const tapedCm = m ? Math.round(m.distance_m * 1e6) / 1e4 : 0;
   const [cm, setCm] = useState(String(tapedCm));
   if (!m) return null;
   const newCm = optionalNumber(cm);
@@ -468,12 +469,12 @@ export function MeasurementSheet(props: {
       </div>
       <div className="actions">
         {a && (
-          <wa-button appearance="outlined" onClick={() => props.onOpenPoint(a.id)}>
+          <wa-button appearance="outlined" disabled={action.busy} onClick={() => props.onOpenPoint(a.id)}>
             {a.name}
           </wa-button>
         )}
         {b && (
-          <wa-button appearance="outlined" onClick={() => props.onOpenPoint(b.id)}>
+          <wa-button appearance="outlined" disabled={action.busy} onClick={() => props.onOpenPoint(b.id)}>
             {b.name}
           </wa-button>
         )}
@@ -774,7 +775,7 @@ export function ConstraintDetailSheet(props: {
           Points
         </div>
         {[...new Set(c.points)].map((id) => (
-          <OpenRow key={id} onOpen={() => props.onOpenPoint(id)}>
+          <OpenRow key={id} disabled={action.busy} onOpen={() => props.onOpenPoint(id)}>
             <span>{props.site.points.find((p) => p.id === id)?.name ?? '?'}</span>
           </OpenRow>
         ))}
@@ -1106,7 +1107,7 @@ export function PlantDetailSheet(props: {
           <div className="section-label" style={{ marginBottom: 6 }}>
             Stands at
           </div>
-          <OpenRow onOpen={() => props.onOpenPoint(point.id)}>
+          <OpenRow disabled={action.busy} onOpen={() => props.onOpenPoint(point.id)}>
             <span>{point.name}</span>
             <span className="right">{elevLabel(point)}</span>
           </OpenRow>

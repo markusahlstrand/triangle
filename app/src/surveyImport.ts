@@ -169,7 +169,7 @@ export function planImport(site: SitePayload, text: string): ImportPlan {
         run: async (ids) => {
           if (sameEnds) {
             await api.updateMeasurement({ measurementId: old.id, distanceCm: cm });
-            if (verified) await api.setMeasurementVerified({ measurementId: old.id, verified: true });
+            if (verified || old.verified_at !== null) await api.setMeasurementVerified({ measurementId: old.id, verified });
             return;
           }
           await api.deleteMeasurement({ measurementId: old.id });
