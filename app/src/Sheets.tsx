@@ -1082,6 +1082,13 @@ export function PlantDetailSheet(props: {
   onOpenPoint: (id: string) => void;
 }) {
   const action = useAction(props.onChanged);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const pl = props.site.plants.find((x) => x.id === props.plantId);
   if (!pl) return null;
   const s = pl.species;
@@ -1099,7 +1106,8 @@ export function PlantDetailSheet(props: {
           onCancel={() => props.onEditing(false)}
           onSaved={async () => {
             await props.onChanged();
-            props.onEditing(false);
+            // Closed while saving, or the garden gone with a failed refresh: leave the URL alone.
+            if (mounted.current) props.onEditing(false);
           }}
         />
       </Sheet>
