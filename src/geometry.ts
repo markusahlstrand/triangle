@@ -160,12 +160,30 @@ export function solveGarden(
   const worst = Math.max(0, ...incremental.measurementResiduals.values());
   const allPlaced = incremental.placed.length + incremental.needsSide.length === placeable(points, measurements);
   if (allPlaced && worst <= GLOBAL_FALLBACK_M) return incremental;
+  // A global guess does not know which way round a group lay that hangs on two points: both ways
+  // fit the same. So the map as it was is a start too, and it stands unless another fits better.
+  const wanted = intendedMap(points, measurements);
+  const found = solveGlobally(points, measurements, constraints, incremental, wanted);
+  // With a locked point the stored map needs no reading: the lock holds it one way round.
+  const start = points.some((p) => p.locked)
+    ? new Map(points.flatMap((p) => (p.x === null || p.y === null ? [] : [[p.id, { x: p.x, y: p.y }] as const])))
+    : wanted;
+  return start.size > 0 ? betterOf(solveFrom(points, measurements, constraints, start), found) : found;
+}
+
+/** The best placement from every start that does not rely on placing one point at a time. */
+function solveGlobally(
+  points: SolvePoint[],
+  measurements: SolveMeasurement[],
+  constraints: SolveConstraint[],
+  incremental: SolveResult,
+  wanted: Map<string, XY>,
+): SolveResult {
   // What hangs on two distances says nothing about where the others are, but it does shift the
   // global guess for all of them, enough to walk the survey into a worse fit. The same goes for
   // two clusters that meet only in the baseline. So solve each rigid cluster by itself, put them
   // together the way round the map has them, and hang the rest on that.
   const clusters = clustersOf(points, measurements, constraints);
-  const wanted = intendedMap(points, measurements);
   const held = clusters.map((c) =>
     c.length === points.length - 2
       ? solveAnyStart(points, measurements, constraints, incremental) // nothing hangs: the cluster is the survey
@@ -777,7 +795,8 @@ export function withFlip(points: SolvePoint[], measurements: SolveMeasurement[],
   const [A, B] = [coords.get(flip.across[0])!, coords.get(flip.across[1])!];
   const at = new Map(coords);
   for (const id of flip.points) at.set(id, mirrored(A, B, coords.get(id)!));
-  const turned = points.map((p) => (at.has(p.id) ? { ...p, ...at.get(p.id)! } : p));
+  // A point the tape placed without asking has no side yet. Now the person has given one.
+  const turned = points.map((p) => ({ ...p, ...at.get(p.id), side: p.side ?? (flip.points.includes(p.id) ? (1 as const) : null) }));
   return sidesAsPlaced(turned, measurements, [...flip.points, ...flip.across], at);
 }
 
@@ -873,7 +892,7 @@ export function findSuspects(
 }
 
 /**
- * A side is read against a point's first two taped neighbours. Leaving a pull out can change which
+ * A side is read against a point's first two placed neighbours. Leaving a pull out can change which
  * two those are, and the stored sign would then put the point in the mirror, hundreds of cm from
  * the tape. So re-read the side of the pull's ends from where the full survey has them.
  */
@@ -886,7 +905,8 @@ function sidesAsPlaced(points: SolvePoint[], measurements: SolveMeasurement[], e
       if (m.a === p.id) ns.add(m.b);
       if (m.b === p.id) ns.add(m.a);
     }
-    const [a, b] = [...ns].filter((id) => order.has(id)).sort((x, y) => order.get(x)! - order.get(y)!);
+    // Placed neighbours only, as the solver reads it.
+    const [a, b] = [...ns].filter((id) => order.has(id) && coords.has(id)).sort((x, y) => order.get(x)! - order.get(y)!);
     const [A, B, at] = [a && coords.get(a), b && coords.get(b), coords.get(p.id)];
     return A && B && at ? { ...p, side: sideOf(A, B, at) } : p;
   });

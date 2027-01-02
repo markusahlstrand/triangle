@@ -380,6 +380,18 @@ describe('adding a point to a real survey', () => {
 });
 
 describe('flips — what the tape allows both ways', () => {
+  it('turns the side although an unplaced point is taped to it', () => {
+    const pts = [P('A'), P('B'), P('U'), P('C', { side: 1 }), P('H', { side: 1 })];
+    const ms = [M('1', 'A', 'B', 10), M('2', 'A', 'C', 8), M('3', 'B', 'C', 8), M('4', 'A', 'H', 6), M('5', 'C', 'H', 6), M('6', 'U', 'H', 3)];
+    const { coords } = solveGarden(pts, ms, []);
+    const flip = findFlips(pts, ms, [], coords)[0]!;
+    expect(flip.points).toEqual(['H']);
+    const turned = withFlip(pts, ms, flip, coords);
+    const h = solveGarden(turned, ms, []).coords.get('H')!;
+    expect(dist(h, coords.get('H')!)).toBeGreaterThan(1);
+    expect(dist(h, turned[4] as XY)).toBeLessThan(0.001);
+  });
+
   const at: Record<string, XY> = {
     A: { x: 0, y: 0 }, B: { x: 10, y: 0 }, C: { x: 10, y: 8 }, D: { x: 0, y: 8 },
     // A rigid group north of D–C, and one stake that hangs on it.
@@ -409,15 +421,22 @@ describe('flips — what the tape allows both ways', () => {
   });
 
   // With a slip in the group the solver goes looking from a global start, which knows no sides.
-  it.each([0, 0.06, 0.2])('mirrors exactly the group, keeps the fit, stays put, and undoes itself (slip %f m)', (off) => {
+  // And a point the tape placed without asking has no side to go by at all.
+  it.each([
+    [0, true], [0.06, true], [0.2, true], [0, false], [0.06, false], [0.2, false],
+  ])('mirrors exactly the group, keeps the fit, stays put, and undoes itself (slip %f m, sides %s)', (off, sided) => {
     const ms = survey(off);
-    const base = solveGarden(points, ms, []);
-    for (const flip of findFlips(points, ms, [], base.coords)) {
-      const turned = withFlip(points, ms, flip, base.coords);
+    const asked = sided ? points : points.map((p) => ({ ...p, side: null }));
+    const first = solveGarden(asked, ms, []);
+    const pts = asked.map((p) => ({ ...p, x: null, y: null, ...first.coords.get(p.id) }));
+    const base = solveGarden(pts, ms, []);
+    expect(findFlips(pts, ms, [], base.coords).length).toBeGreaterThan(0);
+    for (const flip of findFlips(pts, ms, [], base.coords)) {
+      const turned = withFlip(pts, ms, flip, base.coords);
       const once = solveGarden(turned, ms, []);
       expect(once.rms).toBeCloseTo(base.rms, 5);
-      for (const p of turned) expect(dist(once.coords.get(p.id)!, { x: p.x!, y: p.y! }), `${flip.points} ${p.id}`).toBeLessThan(0.002);
-      const stored = turned.map((p) => ({ ...p, ...once.coords.get(p.id)! }));
+      for (const p of turned.filter((q) => base.coords.has(q.id))) expect(dist(once.coords.get(p.id)!, { x: p.x!, y: p.y! }), `${flip.points} ${p.id}`).toBeLessThan(0.002);
+      const stored = turned.map((p) => ({ ...p, ...once.coords.get(p.id) }));
       const again = solveGarden(stored, ms, []);
       for (const [id, c] of once.coords) expect(dist(again.coords.get(id)!, c), id).toBeLessThan(0.002);
       const back = solveGarden(withFlip(stored, ms, flip, again.coords), ms, []);

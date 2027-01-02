@@ -504,6 +504,13 @@ const operations = {
     });
     const start = new Map(turned.flatMap((p) => (p.x === null || p.y === null ? [] : [[p.id, { x: p.x, y: p.y }] as const])));
     const solve = runSolve(ctx, point.site_id, true, { start });
+    // Never report a flip the solver did not keep: fail, and everything above rolls back.
+    const now = placedAt(loadSurvey(ctx, point.site_id).points);
+    const kept = flip.points.every((id) => {
+      const [to, from, at] = [start.get(id)!, coords.get(id)!, now.get(id)];
+      return at && Math.hypot(at.x - to.x, at.y - to.y) <= Math.hypot(at.x - from.x, at.y - from.y);
+    });
+    if (!kept) throw substratError('conflict', `${point.name} could not be mirrored — the survey disagrees too much here; check the red distances first`);
     return { pointId: point.id, flipped: flip.points, solve };
   },
 
