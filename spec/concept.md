@@ -207,6 +207,7 @@ drift. Paths are under `/api`.
 | `garden/update-point` | `PATCH /points/{pointId}` | manage | point + solve report; honours `If-Match` (412 when stale) |
 | `garden/delete-point` | `DELETE /points/{pointId}` | manage | deleted id + solve report; **409** if a feature or plant uses it |
 | `garden/choose-side` | `POST /points/{pointId}/side` | manage | point + solve report |
+| `garden/flip` | `POST /points/{pointId}/flip` | manage | what was mirrored + solve report; **409** if the survey holds the point where it is |
 | `garden/add-measurement` | `POST /sites/{siteId}/measurements` | manage | measurement + solve report |
 | `garden/update-measurement` | `PUT /measurements/{measurementId}/distance` | manage | measurement + solve report; a changed distance drops the verified mark |
 | `garden/delete-measurement` | `DELETE /measurements/{measurementId}` | manage | deleted id + solve report |
@@ -291,6 +292,9 @@ circle. The audit trail answers "why did the pool move" with the fat payload.
 - **Units** — meters with cm precision; the tape reads cm, the store holds meters.
 - **Mirror choice** — with exactly two distances the app asks "which side?" once and
   remembers; a third measurement resolves it automatically.
+- **Flipping** — a placed point can be mirrored afterwards (`garden/flip`), and so can a
+  whole group that hangs on the rest by two points: the tape fits equally well either way.
+  Offered only where no distance, assumption or lock says otherwise.
 - **Constraints** — half the weight of measurements; always previewed before applied.
 - **DXF flavour** — ASCII R12, 2D entities with Z on points; no splines or blocks.
 - **Concurrency** — the two field-bag updates (point, feature) declare `concurrency`;

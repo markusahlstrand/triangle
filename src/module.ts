@@ -41,7 +41,16 @@ import {
 } from '../spec/model.js';
 import { gardenManifest, GARDEN_PERM } from './manifest.js';
 import { gardenMigrations } from './migrations.js';
-import { findSuspects, solveGarden, type SolveConstraint, type SolvePoint, type Suspect } from './geometry.js';
+import {
+  findFlips,
+  findSuspects,
+  solveGarden,
+  withFlip,
+  type SolveConstraint,
+  type SolvePoint,
+  type Suspect,
+  type XY,
+} from './geometry.js';
 import { buildDxf, sampleRun, type DxfPolyline } from './dxf.js';
 
 export { FEATURE_TYPES } from '../spec/model.js';
@@ -131,9 +140,15 @@ function residualsCm(residuals: Map<string, number>): Record<string, number> {
 /**
  * Re-solve a site and (when `persist`) write the coordinates back — the ONLY
  * writer of garden_points.x/y/status. Returns what moved, in cm, so every
- * caller can show a before/after (concept §2: nothing moves silently).
+ * caller can show a before/after (concept §2: nothing moves silently). `resided` is a point whose
+ * side just changed; `start` is where a flip wants the points, in place of where they are stored.
  */
-function runSolve(ctx: OperationContext, siteId: string, persist: boolean, resided?: string): SolveReport {
+function runSolve(
+  ctx: OperationContext,
+  siteId: string,
+  persist: boolean,
+  { resided, start }: { resided?: string; start?: Map<string, XY> } = {},
+): SolveReport {
   const { points, measurements, constraints } = loadSurvey(ctx, siteId);
   const { solvePoints, solveMeasurements, solveConstraints } = toSolverInput(
     points,
@@ -143,6 +158,7 @@ function runSolve(ctx: OperationContext, siteId: string, persist: boolean, resid
   // A point whose side was just changed is stored on the side it is leaving: that is no evidence
   // of which way round the map lies.
   for (const p of solvePoints) if (p.id === resided && !p.locked) p.x = p.y = null;
+  for (const p of solvePoints) if (!p.locked) Object.assign(p, start?.get(p.id));
   const result = solveGarden(solvePoints, solveMeasurements, solveConstraints);
 
   const moved: SolveReport['moved'] = [];
@@ -232,6 +248,10 @@ export function asSolved(points: PointRow[], measurements: MeasurementRow[], sol
     const to = moved.get(p.id);
     return to ? { ...p, x: to.x, y: to.y, status: 'placed' } : { ...p, status: 'placed' };
   });
+}
+
+function placedAt(points: readonly PointRow[]): Map<string, XY> {
+  return new Map(points.flatMap((p) => (p.x === null || p.y === null ? [] : [[p.id, { x: p.x, y: p.y }]])));
 }
 
 function count(ctx: OperationContext, table: string, siteId: string): number {
@@ -325,14 +345,17 @@ const operations = {
     // Read-only solve: residuals + pending mirror choices for the UI, no writes — and the points
     // where that same solve puts them, so the map and the residuals always agree.
     const solve = runSolve(ctx, site.id, false);
+    const solved = asSolved(points, measurements, solve);
+    const survey = toSolverInput(solved, measurements, constraints);
     return {
       site,
-      points: asSolved(points, measurements, solve),
+      points: solved,
       measurements,
       constraints: constraints.map((c) => ({ ...c, points: JSON.parse(c.points_json) as string[] })),
       features,
       plants,
       solve,
+      flips: findFlips(survey.solvePoints, survey.solveMeasurements, survey.solveConstraints, placedAt(solved)),
     };
   },
 
@@ -450,8 +473,45 @@ const operations = {
       piiClass: 'none',
       payload: { siteId: point.site_id, pointId: point.id, changes: { side: input.side } },
     });
-    const solve = runSolve(ctx, point.site_id, true, point.id);
+    const solve = runSolve(ctx, point.site_id, true, { resided: point.id });
     return { pointId: point.id, point: pointOr404(ctx, point.id), solve };
+  },
+
+  'garden/flip': async (ctx, input) => {
+    assertAllowed(await ctx.check(GARDEN_PERM.manage));
+    const point = pointOr404(ctx, input.pointId);
+    const { points, measurements, constraints } = loadSurvey(ctx, point.site_id);
+    const { solvePoints, solveMeasurements, solveConstraints } = toSolverInput(points, measurements, constraints);
+    const { coords } = solveGarden(solvePoints, solveMeasurements, solveConstraints);
+    const flip = findFlips(solvePoints, solveMeasurements, solveConstraints, coords).find(
+      (f) => f.points.includes(point.id) && f.across.every((id) => input.across.includes(id)),
+    );
+    if (!flip) {
+      throw substratError('conflict', `${point.name} cannot be mirrored across those two points — its distances, an assumption or a lock hold it where it is`);
+    }
+    // The sides are what the person says; where the points end up is still the solver's to write.
+    const turned = withFlip(solvePoints, solveMeasurements, flip, coords);
+    turned.forEach((p, i) => {
+      if (p.side !== solvePoints[i]!.side) ctx.sql.exec('UPDATE garden_points SET side = ? WHERE id = ?', [p.side, p.id]);
+    });
+    const named = (ids: readonly string[]) => assertPointsOfSite(ctx, point.site_id, ids).map((p) => ({ id: p.id, name: p.name }));
+    ctx.emit({
+      type: 'garden.point-flipped',
+      schemaVersion: 1,
+      entity: { entityType: 'point', entityId: point.id },
+      piiClass: 'none',
+      payload: { siteId: point.site_id, pointId: point.id, across: named(flip.across), flipped: named(flip.points) },
+    });
+    const start = new Map(turned.flatMap((p) => (p.x === null || p.y === null ? [] : [[p.id, { x: p.x, y: p.y }] as const])));
+    const solve = runSolve(ctx, point.site_id, true, { start });
+    // Never report a flip the solver did not keep: fail, and everything above rolls back.
+    const now = placedAt(loadSurvey(ctx, point.site_id).points);
+    const kept = flip.points.every((id) => {
+      const [to, from, at] = [start.get(id)!, coords.get(id)!, now.get(id)];
+      return at && Math.hypot(at.x - to.x, at.y - to.y) <= Math.hypot(at.x - from.x, at.y - from.y);
+    });
+    if (!kept) throw substratError('conflict', `${point.name} could not be mirrored — the survey disagrees too much here; check the red distances first`);
+    return { pointId: point.id, flipped: flip.points, solve };
   },
 
   // ── Measurements ───────────────────────────────────────────────────────────

@@ -61,6 +61,7 @@ shapes.
 | `garden/delete-measurement` | `garden:manage` | the scope | `garden` |
 | `garden/delete-point` | `garden:manage` | the scope | `garden` |
 | `garden/export-dxf` | `garden:read` | the scope | `garden` |
+| `garden/flip` | `garden:manage` | the scope | `garden` |
 | `garden/get-site` | `garden:read` | the scope | `garden` |
 | `garden/list-sites` | `garden:read` | the scope | `garden` |
 | `garden/list-species` | `garden:read` | the scope | `garden` |

@@ -198,6 +198,7 @@ export interface SitePayload {
   features: ({ id: string; site_id: string; type: "retention-wall" | "pool" | "terrace" | "stairs" | "house" | "fence" | "bed" | "path" | "table" | "chair" | "bench" | "lounger" | "parasol"; name: string; closed: number; props_json: string; created_at: string; vertices: { point_id: string; seq: number; curved_to_next: number }[]; props: Record<string, unknown> })[];
   plants: ({ id: string; site_id: string; point_id: string; species_id: string; label: string | null; planted_on: string | null; note: string | null; created_at: string; species: Species })[];
   solve: SolveReport;
+  flips: { across: string[]; points: string[] }[];
 }
 
 /** `mirrorChoice` — a published schema, not a stored row. */
@@ -304,6 +305,13 @@ export interface TriangleClient {
    * `GET /sites/{siteId}/dxf` — `garden/export-dxf`
    */
   exportDxf(input: { siteId: string }): Promise<{ siteId: string; filename: string; dxf: string }>;
+
+  /**
+   * Mirror a placed point, and what hangs with it, across the line between the two points it hangs on
+   *
+   * `POST /points/{pointId}/flip` — `garden/flip`
+   */
+  flip(input: { pointId: string; across: string[] }): Promise<{ pointId: string; flipped: string[]; solve: SolveReport }>;
 
   /**
    * A garden in full: points, tape pulls, constraints, features, plants and the current solve
@@ -633,6 +641,8 @@ export function createClient(options: ClientOptions = {}): TriangleClient {
       send(`/points/${encodeURIComponent(String(input.pointId))}`, "DELETE", undefined, omit(input, ["pointId"])),
     exportDxf: (input: Args) =>
       send(`/sites/${encodeURIComponent(String(input.siteId))}/dxf`, "GET", undefined, omit(input, ["siteId"])),
+    flip: (input: Args) =>
+      send(`/points/${encodeURIComponent(String(input.pointId))}/flip`, "POST", omit(input, ["pointId"]), undefined),
     getSite: (input: Args) =>
       send(`/sites/${encodeURIComponent(String(input.siteId))}`, "GET", undefined, omit(input, ["siteId"])),
     listSites: (input?: Args) =>

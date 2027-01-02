@@ -584,6 +584,7 @@ export function PointDetailSheet(props: {
           ))}
         </div>
       )}
+      {!props.readOnly && <FlipChoices site={props.site} point={p} action={action} />}
       {!props.readOnly && (
         <>
           <wa-button size="large" appearance="outlined" onClick={() => props.onAddMeasurementFrom(p.id)}>
@@ -640,6 +641,47 @@ export function PointDetailSheet(props: {
       )}
       <History entityType="point" entityId={p.id} />
     </Sheet>
+  );
+}
+
+/**
+ * The other places this point fits: mirrored across the two points it hangs on, alone or with the
+ * group it belongs to. Flipping twice puts everything back.
+ */
+function FlipChoices(props: { site: SitePayload; point: Point; action: ReturnType<typeof useAction> }) {
+  const { site, point: p, action } = props;
+  const byId = new Map(site.points.map((x) => [x.id, x]));
+  const flips = site.flips.filter((f) => f.points.includes(p.id));
+  if (flips.length === 0) return null;
+  return (
+    <div className="stack">
+      <div className="section-label">On the wrong side?</div>
+      {flips.map((f) => {
+        const [a, b] = f.across.map((id) => byId.get(id)!) as [Point, Point];
+        const others = f.points.filter((id) => id !== p.id).map((id) => byId.get(id)?.name);
+        // Twice the distance to the line it mirrors in.
+        const off =
+          (2 * Math.abs((b.x! - a.x!) * (p.y! - a.y!) - (b.y! - a.y!) * (p.x! - a.x!))) / Math.hypot(b.x! - a.x!, b.y! - a.y!);
+        return (
+          <div key={f.across.join()}>
+            <wa-button
+              size="large"
+              appearance="outlined"
+              style={{ width: '100%' }}
+              disabled={action.busy}
+              onClick={() => void action.run(() => api.flip({ pointId: p.id, across: f.across }))}
+            >
+              ⇋ Flip {others.length > 0 ? `${f.points.length} points` : 'to the other side'}
+            </wa-button>
+            <div className="hint" style={{ marginTop: 4 }}>
+              Across the line {a.name} – {b.name}; {p.name} moves {off.toFixed(1)} m.
+              {others.length > 0 && ` Moves with it: ${others.join(', ')}.`}
+            </div>
+          </div>
+        );
+      })}
+      <div className="hint">The distances fit equally well either way. Flip again to undo.</div>
+    </div>
   );
 }
 
