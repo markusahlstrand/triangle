@@ -18,6 +18,7 @@ export const API = apiCatalogFrom(gardenOperations, {
   'garden/create-point': { tag: 'Survey', description: 'The first point is the origin, the second the baseline on +x.' },
   'garden/update-point': { tag: 'Survey', description: 'Send `If-Match` with the `ETag` a read returned to refuse a stale edit.' },
   'garden/delete-point': { tag: 'Survey' },
+  'garden/flip': { tag: 'Survey', description: 'A point on two distances, or a group hanging on two points, fits the tape equally well mirrored. `flips` on the garden lists what can be.' },
   'garden/choose-side': { tag: 'Survey', description: 'A point with exactly two distances has two mirror candidates.' },
   'garden/add-measurement': { tag: 'Survey', description: 'Entered in centimeters as the tape reads; stored in meters.' },
   'garden/update-measurement': { tag: 'Survey', description: 'A changed distance drops the verified mark: what was verified was the old number.' },

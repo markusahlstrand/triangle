@@ -111,6 +111,24 @@ describe('triangle scenario', () => {
     const placed = site.points.find((p) => p.id === created.id)!;
     expect(placed.y).toBeLessThan(0);
 
+    // The wrong side after all: it is offered as a flip, mirrors across its two anchors, and
+    // nothing else moves. Flipping again puts it back.
+    const hinge = [w.points.houseSE!, w.points.houseNE!];
+    const offered = site.flips.find((f) => f.points.length === 1 && f.points[0] === created.id)!;
+    expect([...offered.across].sort()).toEqual([...hinge].sort());
+    await expect(vera.invoke('garden/flip', { pointId: created.id, across: hinge })).rejects.toThrow(/denied/i);
+    const flipped = await markus.invoke<{ flipped: string[]; solve: SolveReport }>('garden/flip', { pointId: created.id, across: hinge });
+    expect(flipped.flipped).toEqual([created.id]);
+    expect(flipped.solve.moved.filter((m) => m.deltaCm > 0.1).map((m) => m.pointId)).toEqual([created.id]);
+    await markus.invoke('garden/flip', { pointId: created.id, across: hinge });
+    site = await markus.invoke<SitePayload>('garden/get-site', { siteId: w.siteId });
+    const back = site.points.find((p) => p.id === created.id)!;
+    expect(Math.hypot(back.x! - placed.x!, back.y! - placed.y!)).toBeLessThan(0.001);
+    // Across two points it does not hang on, the survey says no.
+    await expect(
+      markus.invoke('garden/flip', { pointId: created.id, across: [w.points.houseSW!, w.points.houseNE!] }),
+    ).rejects.toThrow(/cannot be mirrored/);
+
     // Housekeeping: remove the point again (no feature uses it).
     await markus.invoke('garden/delete-point', { pointId: created.id });
   });

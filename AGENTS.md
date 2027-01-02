@@ -296,7 +296,8 @@ else is derived from it.
 (entered in **cm**, stored in meters). The **solver** (`src/geometry.ts`, pure —
 no kernel imports) triangulates: first point = origin, second = baseline on +x;
 a point with exactly two distances has two mirror candidates and waits for a
-**side choice** (`garden/choose-side`); a third distance auto-resolves and yields
+**side choice** (`garden/choose-side`), and can be mirrored later — alone or as a whole
+group hanging on two points (`findFlips`, `garden/flip`); a third distance auto-resolves and yields
 **residuals** (cm; green ≤ 2, amber ≤ 5, red above). When the survey disagrees beyond tape noise, `findSuspects` leaves each measurement and constraint out in turn and re-solves; the one whose absence lets the rest agree is reported as `solve.suspects` (with what the rest says the distance is). Near-equal `explains` means the network has too few cross-checks to tell — the app says so and asks for another distance. A pull the owner marks verified (`verified_at`, `garden/set-measurement-verified`) is never a suspect and weighs 4× in the adjustment; the search also tries flipping each point that sits on a chosen mirror side. **Constraints** (right-angle,
 parallel, equal-length, colinear) are assumptions with their own residuals — they
 enter the adjustment at HALF the weight of tape measurements, so the app never
@@ -311,7 +312,7 @@ elevation; curves sampled to polylines. SKP is a deliberate no.
 via `runSolve` and return what moved; nothing moves silently.
 
 **The model is the source (concept §8).** `spec/model.ts` declares eight entities and
-25 operations. From it: `src/manifest.ts` (permissions, events, entity relations,
+26 operations. From it: `src/manifest.ts` (permissions, events, entity relations,
 paged lists), `operationInputs` (the host parses every invocation), `operationConcurrency`
 (`If-Match` on `update-point` / `update-feature`), the route table on both hosts,
 the MCP endpoint at `/api/mcp` (`whoami` opts out), `/api/openapi.json` and

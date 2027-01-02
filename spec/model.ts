@@ -243,6 +243,11 @@ export const sitePayload = z.object({
   ),
   plants: z.array(gardenEntities.plant.fields.extend({ species: gardenEntities.species.fields })),
   solve: solveReport,
+  /**
+   * What can be mirrored without contradicting a distance or an assumption, smallest first: the
+   * `points` move together, across the line between the two points they hang on (`garden/flip`).
+   */
+  flips: z.array(z.object({ across: z.array(z.string()), points: z.array(z.string()) })),
 });
 
 /** A garden in the home list — the row plus what the card shows. */
@@ -377,6 +382,19 @@ export const gardenOperations = defineOperations(gardenEntities, GARDEN_PERMISSI
     output: z.object({ pointId: z.string(), point: gardenEntities.point.fields, solve: solveReport }),
     http: { method: 'POST', path: '/points/{pointId}/side' },
     emits: { entity: 'point', entityIdFrom: 'pointId', type: 'garden.point-updated', schemaVersion: 1, piiClass: 'none' },
+  },
+
+  'garden/flip': {
+    summary: 'Mirror a placed point, and what hangs with it, across the line between the two points it hangs on',
+    permission: 'garden:manage',
+    input: z.object({
+      pointId: z.string().min(1),
+      /** The two points to mirror across — one of the garden's `flips` that holds the point. */
+      across: z.array(z.string().min(1)).length(2),
+    }),
+    output: z.object({ pointId: z.string(), flipped: z.array(z.string()), solve: solveReport }),
+    http: { method: 'POST', path: '/points/{pointId}/flip' },
+    emits: { entity: 'point', entityIdFrom: 'pointId', type: 'garden.point-flipped', schemaVersion: 1, piiClass: 'none' },
   },
 
   // ── Measurements ─────────────────────────────────────────────────────────

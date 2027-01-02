@@ -706,6 +706,81 @@ function solveLinear(A: number[][], n: number): number[] | null {
   return x;
 }
 
+// ── Flips ───────────────────────────────────────────────────────────────────
+// A point on two distances fits in two places, and so does a whole group that hangs on the rest
+// by two points: mirrored in the line through those two, every distance and assumption in it
+// reads the same. The tape cannot say which is right; only the person who was there can.
+
+export interface Flip {
+  /** The two points the group hangs on; they stay, and the group mirrors in the line between them. */
+  across: [string, string];
+  /** The points that move, together. */
+  points: string[];
+}
+
+/** A group this close to its own mirror line (meters) has nowhere else to be. */
+const FLIP_MIN_M = 0.01;
+
+/**
+ * Every group of placed points that can be mirrored without contradicting a distance or an
+ * assumption, smallest first. The frame (the first two points) and locked points never move, so a
+ * group holding one is not offered.
+ */
+export function findFlips(
+  points: SolvePoint[],
+  measurements: SolveMeasurement[],
+  constraints: SolveConstraint[],
+  coords: Map<string, XY>,
+): Flip[] {
+  const placed = points.filter((p) => coords.has(p.id));
+  const fixed = new Set(points.filter((p, i) => i < 2 || p.locked).map((p) => p.id));
+  const next = new Map(placed.map((p) => [p.id, new Set<string>()]));
+  const tie = (ids: readonly string[]) => {
+    for (const a of ids) for (const b of ids) if (a !== b) next.get(a)?.add(b);
+  };
+  for (const m of measurements) if (m.d > 0 && coords.has(m.a) && coords.has(m.b)) tie([m.a, m.b]);
+  for (const c of constraints) if (c.points.every((id) => coords.has(id))) tie(c.points);
+
+  const flips: Flip[] = [];
+  for (let i = 0; i < placed.length; i++) {
+    for (let j = i + 1; j < placed.length; j++) {
+      const [a, b] = [placed[i]!.id, placed[j]!.id];
+      const seen = new Set([a, b]);
+      for (const start of next.get(a)!) {
+        if (seen.has(start)) continue;
+        seen.add(start);
+        const group = [start];
+        for (const id of group) {
+          for (const n of next.get(id)!) {
+            if (seen.has(n)) continue;
+            seen.add(n);
+            group.push(n);
+          }
+        }
+        if (group.some((id) => fixed.has(id)) || !group.some((id) => next.get(b)!.has(id))) continue;
+        const [A, B] = [coords.get(a)!, coords.get(b)!];
+        if (dist(A, B) < FLIP_MIN_M) continue;
+        if (!group.some((id) => dist(coords.get(id)!, mirrored(A, B, coords.get(id)!)) > FLIP_MIN_M)) continue;
+        const own = new Set(group);
+        flips.push({ across: [a, b], points: placed.filter((p) => own.has(p.id)).map((p) => p.id) });
+      }
+    }
+  }
+  return flips.sort((x, y) => x.points.length - y.points.length);
+}
+
+/**
+ * The survey with one group mirrored: its stored positions, and the sides its points are read on,
+ * which the mirror turns over. Solve this, and the map comes out flipped and stays so.
+ */
+export function withFlip(points: SolvePoint[], measurements: SolveMeasurement[], flip: Flip, coords: Map<string, XY>): SolvePoint[] {
+  const [A, B] = [coords.get(flip.across[0])!, coords.get(flip.across[1])!];
+  const at = new Map(coords);
+  for (const id of flip.points) at.set(id, mirrored(A, B, coords.get(id)!));
+  const turned = points.map((p) => (at.has(p.id) ? { ...p, ...at.get(p.id)! } : p));
+  return sidesAsPlaced(turned, measurements, [...flip.points, ...flip.across], at);
+}
+
 // ── Blunder detection ───────────────────────────────────────────────────────
 // One bad tape pull (a misread, the wrong pair) does not stay in its own line: the
 // adjustment spreads it over every neighbour, so the residuals around it all go amber
